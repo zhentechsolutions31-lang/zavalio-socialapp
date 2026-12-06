@@ -1,149 +1,168 @@
-// WallPostMedia database schema.
-// Provider: MySQL. See DATABASE.md for conventions and index requirements.
-// All business logic goes through Prisma Client; WordPress content is NOT stored here.
+// SocialApp database schema — copied from docs/04-DATABASE-SCHEMA.md (single source of truth).
+// Additions permitted by the spec: indexes and the Call.hiddenForCaller/hiddenForCallee
+// columns required by docs/05-API-SPEC.md (DELETE /api/calls/[id]).
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider     = "mysql"
-  url          = env("DATABASE_URL")
-  relationMode = "foreignKeys"
+  provider = "mysql"
+  url      = env("DATABASE_URL")
 }
 
-// ---------------------------------------------------------------------------
-// Enums
-// ---------------------------------------------------------------------------
+// ───────────────────────────────────────── USERS
 
-enum Role {
-  OWNER
-  ADMIN
-  EDITOR
-  VIEWER
+model User {
+  id            String         @id @default(cuid())
+  name          String
+  username      String         @unique
+  email         String         @unique
+  passwordHash  String
+  avatarUrl     String?        @db.Text
+  coverUrl      String?        @db.Text
+  bio           String?        @db.VarChar(150)
+  website       String?        @db.VarChar(100)
+  location      String?        @db.VarChar(100)
+  dateOfBirth   DateTime?      @db.Date
+  gender        Gender?
+  isPrivate     Boolean        @default(false)
+  lastSeenAt    DateTime?
+  showLastSeen  Boolean        @default(true)
+  whoCanMessage MessagePrivacy @default(EVERYONE)
+  isDeactivated Boolean @default(false)
+  muteAllNotifications Boolean @default(false)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  posts        Post[]
+  comments     Comment[]
+  postLikes    PostLike[]
+  commentLikes CommentLike[]
+  savedPosts   SavedPost[]
+  stories      Story[]
+  storyViews   StoryView[]
+
+  following     Follow[]        @relation("Follower")
+  followers     Follow[]        @relation("Following")
+  followReqSent FollowRequest[] @relation("ReqSender")
+  followReqRecv FollowRequest[] @relation("ReqReceiver")
+
+  blocksMade Block[] @relation("Blocker")
+  blocksGot  Block[] @relation("Blocked")
+  mutesMade  Mute[]  @relation("Muter")
+  mutesGot   Mute[]  @relation("Muted")
+
+  participants     ConversationParticipant[]
+  messages         Message[]
+  messageReactions MessageReaction[]
+  messageReads     MessageRead[]
+  deletedMessages  DeletedMessage[]
+
+  notificationsSent Notification[] @relation("NotifActor")
+  notificationsRecv Notification[] @relation("NotifRecipient")
+
+  callsMade     Call[] @relation("Caller")
+  callsReceived Call[] @relation("Callee")
+
+  reportsMade Report[] @relation("Reporter")
+
+  @@index([username])
+  @@index([name])
 }
 
-enum Platform {
-  INSTAGRAM
-  FACEBOOK
-  YOUTUBE
-  TIKTOK
-  X
-  LINKEDIN
-  PINTEREST
-  RSS
-  UPLOAD
-  SUBMISSION
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  PREFER_NOT_TO_SAY
 }
 
-enum PostSource {
-  API
-  UPLOAD
-  SUBMISSION
-  RSS
+enum MessagePrivacy {
+  EVERYONE
+  FOLLOWERS
 }
 
-enum PostStatus {
-  PENDING
-  APPROVED
-  REJECTED
+// ───────────────────────────────────────── SOCIAL GRAPH
+
+model Follow {
+  followerId  String
+  followingId String
+  follower    User     @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("Following", fields: [followingId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@id([followerId, followingId])
+  @@index([followingId])
 }
 
-enum ModerationAction {
-  APPROVE
-  REJECT
-  HIDE
-  UNHIDE
-  FEATURE
-  UNFEATURE
-  DELETE
+model FollowRequest {
+  id         String   @id @default(cuid())
+  senderId   String
+  receiverId String
+  sender     User     @relation("ReqSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver   User     @relation("ReqReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([senderId, receiverId])
 }
 
-enum ConnectionStatus {
-  ACTIVE
-  EXPIRING
-  EXPIRED
-  ERROR
-  DISCONNECTED
+model Block {
+  blockerId String
+  blockedId String
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([blockerId, blockedId])
 }
 
-enum SyncState {
-  IDLE
-  SYNCING
-  FAILED
+model Mute {
+  muterId   String
+  mutedId   String
+  muter     User     @relation("Muter", fields: [muterId], references: [id], onDelete: Cascade)
+  muted     User     @relation("Muted", fields: [mutedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([muterId, mutedId])
 }
 
-enum SyncLogStatus {
-  SUCCESS
-  PARTIAL
-  FAILED
+// ───────────────────────────────────────── POSTS
+
+model Post {
+  id        String    @id @default(cuid())
+  authorId  String
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  caption   String?   @db.Text
+  location  String?   @db.VarChar(100)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  editedAt  DateTime?
+
+  media            PostMedia[]
+  likes            PostLike[]
+  comments         Comment[]
+  savedBy          SavedPost[]
+  tags             PostTag[]
+  hashtags         PostHashtag[]
+  sharedInMessages Message[]
+
+  @@index([authorId, createdAt])
+  @@index([createdAt])
 }
 
-enum PlanKey {
-  FREE
-  STARTER
-  PRO
-  AGENCY
-}
+model PostMedia {
+  id       String    @id @default(cuid())
+  postId   String
+  post     Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  url      String    @db.Text
+  type     MediaType
+  width    Int?
+  height   Int?
+  duration Int? // seconds, for video
+  position Int       @default(0)
 
-enum SubscriptionStatus {
-  ACTIVE
-  PAST_DUE
-  CANCELED
-  PENDING
-}
-
-enum BillingInterval {
-  MONTH
-  YEAR
-}
-
-enum PaymentStatus {
-  PENDING
-  PAID
-  FAILED
-  REFUNDED
-}
-
-enum WallStatus {
-  DRAFT
-  PUBLISHED
-  ARCHIVED
-}
-
-enum WallVisibility {
-  PUBLIC
-  UNLISTED
-  PRIVATE
-}
-
-enum WallLayout {
-  GRID
-  MASONRY
-  CAROUSEL
-  SLIDER
-  LIST
-  COLLAGE
-}
-
-enum ModerationMode {
-  AUTO
-  MANUAL
-  HYBRID
-}
-
-enum WallSourceType {
-  CONNECTION
-  HASHTAG
-  HANDLE
-  FEED
-  UPLOAD
-}
-
-enum ThemeMode {
-  LIGHT
-  DARK
-  AUTO
+  @@index([postId])
 }
 
 enum MediaType {
@@ -151,641 +170,320 @@ enum MediaType {
   VIDEO
 }
 
-enum ViewContext {
-  WALL
-  EMBED
+model PostTag {
+  postId String
+  userId String
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
 }
 
-enum SubmissionStatus {
-  PENDING
-  APPROVED
-  REJECTED
+model Hashtag {
+  id    String        @id @default(cuid())
+  tag   String        @unique // lowercase, without '#'
+  posts PostHashtag[]
 }
 
-enum ReportStatus {
-  OPEN
-  REVIEWING
-  RESOLVED
-  DISMISSED
-}
-
-enum TicketStatus {
-  OPEN
-  PENDING
-  RESOLVED
-  CLOSED
-}
-
-enum TicketPriority {
-  LOW
-  NORMAL
-  HIGH
-  URGENT
-}
-
-// ---------------------------------------------------------------------------
-// Authentication
-// ---------------------------------------------------------------------------
-
-model User {
-  id              String    @id @default(cuid())
-  email           String    @unique @db.VarChar(191)
-  name            String?
-  passwordHash    String?
-  emailVerifiedAt DateTime?
-  image           String?
-  isSuperAdmin    Boolean   @default(false)
-  deletedAt       DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-
-  sessions            Session[]
-  accounts            Account[]
-  passwordResetTokens PasswordResetToken[]
-  memberships         OrganizationMember[]
-  ownedOrganizations  Organization[]       @relation("OrganizationOwner")
-  invitations         Invitation[]         @relation("InvitationInviter")
-  moderationActions   PostModeration[]     @relation("ModerationActor")
-  auditLogs           AuditLog[]
-  supportTickets      SupportTicket[]
-
-  @@index([deletedAt])
-}
-
-model Session {
-  id           String   @id @default(cuid())
-  sessionToken String   @unique @db.VarChar(191) // SHA-256 hash of the cookie value
-  userId       String
-  expiresAt    DateTime
-  ip           String?  @db.VarChar(64)
-  userAgent    String?  @db.Text
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@index([expiresAt])
-}
-
-model Account {
-  id                String   @id @default(cuid())
-  userId            String
-  provider          String   @db.VarChar(64)
-  providerAccountId String   @db.VarChar(191)
-  accessToken       String?  @db.Text
-  refreshToken      String?  @db.Text
-  expiresAt         Int?
-  tokenType         String?  @db.VarChar(64)
-  scope             String?  @db.Text
-  idToken           String?  @db.Text
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([provider, providerAccountId])
-  @@index([userId])
-}
-
-model VerificationToken {
-  id         String   @id @default(cuid())
-  identifier String   @db.VarChar(191) // email
-  tokenHash  String   @unique @db.VarChar(191)
-  expiresAt  DateTime
-  createdAt  DateTime @default(now())
-
-  @@index([identifier])
-}
-
-model PasswordResetToken {
-  id        String    @id @default(cuid())
-  userId    String
-  tokenHash String    @unique @db.VarChar(191)
-  expiresAt DateTime
-  usedAt    DateTime?
-  createdAt DateTime  @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-}
-
-// ---------------------------------------------------------------------------
-// Organizations
-// ---------------------------------------------------------------------------
-
-model Organization {
-  id        String    @id @default(cuid())
-  name      String
-  slug      String    @unique @db.VarChar(191)
-  ownerId   String
-  planId    String?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  deletedAt DateTime?
-
-  owner              User                 @relation("OrganizationOwner", fields: [ownerId], references: [id], onDelete: Restrict)
-  plan               Plan?                @relation(fields: [planId], references: [id], onDelete: Restrict)
-  members            OrganizationMember[]
-  invitations        Invitation[]
-  subscription       Subscription?
-  payments           Payment[]
-  usageRecords       UsageRecord[]
-  socialAccounts     SocialAccount[]
-  socialPosts        SocialPost[]
-  blockedUsers       BlockedUser[]
-  walls              SocialWall[]
-  events             Event[]
-  auditLogs          AuditLog[]
-  supportTickets     SupportTicket[]
-
-  @@index([deletedAt])
-  @@index([planId])
-}
-
-model OrganizationMember {
-  id             String   @id @default(cuid())
-  organizationId String
-  userId         String
-  role           Role     @default(VIEWER)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([organizationId, userId])
-  @@index([userId])
-}
-
-model Invitation {
-  id             String    @id @default(cuid())
-  organizationId String
-  email          String    @db.VarChar(191)
-  role           Role      @default(VIEWER)
-  tokenHash      String    @unique @db.VarChar(191)
-  invitedById    String?
-  expiresAt      DateTime
-  acceptedAt     DateTime?
-  createdAt      DateTime  @default(now())
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  invitedBy    User?        @relation("InvitationInviter", fields: [invitedById], references: [id], onDelete: SetNull)
-
-  @@index([organizationId])
-  @@index([email])
-}
-
-// ---------------------------------------------------------------------------
-// Billing
-// ---------------------------------------------------------------------------
-
-model Plan {
-  id            String   @id @default(cuid())
-  key           PlanKey  @unique
-  name          String
-  description   String?  @db.Text
-  limits        Json // { walls, postsPerMonth, sources, members, workspaces, ... }
-  priceMonthly  Int      @default(0) // minor units (cents)
-  priceYearly   Int      @default(0)
-  currency      String   @default("usd") @db.VarChar(8)
-  stripePriceIds Json? // { monthly, yearly }
-  isActive      Boolean  @default(true)
-  sortOrder     Int      @default(0)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  organizations Organization[]
-}
-
-model Subscription {
-  id                     String             @id @default(cuid())
-  organizationId         String             @unique
-  provider               String             @default("stripe") @db.VarChar(32)
-  providerSubscriptionId String             @unique @db.VarChar(191)
-  providerCustomerId     String?            @db.VarChar(191)
-  status                 SubscriptionStatus @default(PENDING)
-  interval               BillingInterval    @default(MONTH)
-  planKey                PlanKey?
-  currentPeriodEnd       DateTime?
-  cancelAtPeriodEnd      Boolean            @default(false)
-  createdAt              DateTime           @default(now())
-  updatedAt              DateTime           @updatedAt
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-
-  @@index([status])
-}
-
-model Payment {
-  id                String        @id @default(cuid())
-  organizationId    String
-  provider          String        @default("stripe") @db.VarChar(32)
-  providerPaymentId String        @unique @db.VarChar(191)
-  amount            Int
-  currency          String        @default("usd") @db.VarChar(8)
-  status            PaymentStatus @default(PENDING)
-  paidAt            DateTime?
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-
-  @@index([organizationId, paidAt])
-}
-
-model UsageRecord {
-  id             String   @id @default(cuid())
-  organizationId String
-  metric         String   @db.VarChar(64)
-  value          Int      @default(0)
-  periodStart    DateTime
-  periodEnd      DateTime
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-
-  @@unique([organizationId, metric, periodStart])
-  @@index([organizationId])
-}
-
-// ---------------------------------------------------------------------------
-// Social integrations
-// ---------------------------------------------------------------------------
-
-model SocialAccount {
-  id                String   @id @default(cuid())
-  organizationId    String
-  platform          Platform
-  externalAccountId String   @db.VarChar(191)
-  displayName       String?
-  avatarUrl         String?  @db.Text
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-
-  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  connections  SocialConnection[]
-
-  @@unique([organizationId, platform, externalAccountId])
-  @@index([organizationId])
-}
-
-model SocialConnection {
-  id              String           @id @default(cuid())
-  socialAccountId String
-  accessTokenEnc  String?          @db.Text
-  refreshTokenEnc String?          @db.Text
-  scopes          String?          @db.Text
-  expiresAt       DateTime?
-  status          ConnectionStatus @default(ACTIVE)
-  syncState       SyncState        @default(IDLE)
-  lastSyncAt      DateTime?
-  lastError       String?          @db.Text
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-
-  socialAccount SocialAccount      @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
-  syncLogs      IntegrationSyncLog[]
-  posts         SocialPost[]
-  wallSources   WallSource[]
-
-  @@index([status])
-  @@index([expiresAt])
-}
-
-model IntegrationSyncLog {
-  id           String        @id @default(cuid())
-  connectionId String
-  startedAt    DateTime      @default(now())
-  finishedAt   DateTime?
-  status       SyncLogStatus @default(SUCCESS)
-  fetchedCount Int           @default(0)
-  newCount     Int           @default(0)
-  errorMessage String?       @db.Text
-
-  connection SocialConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
-
-  @@index([connectionId, startedAt])
-}
-
-// ---------------------------------------------------------------------------
-// Social content
-// ---------------------------------------------------------------------------
-
-model SocialPost {
-  id             String     @id @default(cuid())
-  organizationId String
-  connectionId   String?
-  platform       Platform
-  externalId     String     @db.VarChar(191)
-  caption        String?    @db.Text
-  displayCaption String?    @db.Text
-  permalink      String?    @db.Text
-  authorName     String?
-  authorHandle   String?    @db.VarChar(191)
-  authorAvatar   String?    @db.Text
-  publishedAt    DateTime
-  source         PostSource
-  status         PostStatus @default(PENDING)
-  isFeatured     Boolean    @default(false)
-  isHidden       Boolean    @default(false)
-  metrics        Json?
-  createdAt      DateTime   @default(now())
-  updatedAt      DateTime   @updatedAt
-
-  connection     SocialConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
-  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  media          SocialMediaAsset[]
-  moderation     PostModeration[]
-  reports        ContentReport[]
-  wallPosts      WallPost[]
-  eventSubmissions EventSubmission[]
-
-  @@unique([connectionId, externalId])
-  @@index([organizationId, status, publishedAt])
-  @@index([organizationId, platform])
-  @@index([organizationId, publishedAt])
-}
-
-model SocialMediaAsset {
-  id           String    @id @default(cuid())
-  postId       String
-  type         MediaType
-  url          String    @db.Text
-  storageKey   String?
-  thumbnailUrl String?   @db.Text
-  width        Int?
-  height       Int?
-  sortOrder    Int       @default(0)
-  createdAt    DateTime  @default(now())
-
-  post SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
-
-  @@index([postId])
-}
-
-model PostModeration {
-  id        String           @id @default(cuid())
+model PostHashtag {
   postId    String
-  action    ModerationAction
-  reason    String?          @db.Text
-  actorId   String?
-  automated Boolean          @default(false)
-  createdAt DateTime         @default(now())
+  hashtagId String
+  post      Post    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  hashtag   Hashtag @relation(fields: [hashtagId], references: [id], onDelete: Cascade)
 
-  post  SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
-  actor User?      @relation("ModerationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  @@id([postId, hashtagId])
+  @@index([hashtagId])
+}
+
+model PostLike {
+  postId    String
+  userId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([postId, userId])
+  @@index([userId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  postId    String
+  authorId  String
+  parentId  String? // one level of replies only
+  body      String   @db.Text
+  isPinned  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  post    Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author  User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent  Comment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Comment[]     @relation("CommentReplies")
+  likes   CommentLike[]
 
   @@index([postId, createdAt])
-  @@index([actorId])
+  @@index([parentId])
 }
 
-model BlockedUser {
-  id             String   @id @default(cuid())
-  organizationId String
-  platform       Platform
-  handle         String   @db.VarChar(191)
-  createdAt      DateTime @default(now())
+model CommentLike {
+  commentId String
+  userId    String
+  comment   Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-
-  @@unique([organizationId, platform, handle])
-  @@index([organizationId])
+  @@id([commentId, userId])
 }
 
-model ContentReport {
-  id          String       @id @default(cuid())
-  postId      String
-  reporterRef String?      @db.VarChar(191)
-  reason      String?      @db.Text
-  status      ReportStatus @default(OPEN)
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-
-  post SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
-
-  @@index([status, createdAt])
-}
-
-// ---------------------------------------------------------------------------
-// Walls
-// ---------------------------------------------------------------------------
-
-model SocialWall {
-  id             String          @id @default(cuid())
-  organizationId String
-  name           String
-  slug           String          @unique @db.VarChar(191)
-  description    String?         @db.Text
-  status         WallStatus      @default(DRAFT)
-  visibility     WallVisibility  @default(PUBLIC)
-  layout         WallLayout      @default(GRID)
-  moderationMode ModerationMode  @default(HYBRID)
-  filters        Json?
-  publishedAt    DateTime?
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-
-  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  sources      WallSource[]
-  theme        WallTheme?
-  embed        WallEmbed?
-  views        WallView[]
-  posts        WallPost[]
-  events       Event[]
-  qrCodes      QRCode[]
-
-  @@index([organizationId, status])
-  @@index([status, publishedAt])
-}
-
-model WallSource {
-  id           String          @id @default(cuid())
-  wallId       String
-  connectionId String?
-  type         WallSourceType
-  config       Json // { hashtags, handle, feedUrl, ... }
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
-
-  wall       SocialWall        @relation(fields: [wallId], references: [id], onDelete: Cascade)
-  connection SocialConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
-
-  @@index([wallId])
-  @@index([connectionId])
-}
-
-model WallTheme {
-  id         String    @id @default(cuid())
-  wallId     String    @unique
-  mode       ThemeMode @default(LIGHT)
-  colors     Json?
-  typography Json?
-  cardStyle  String?   @db.VarChar(64)
-  radius     String?   @db.VarChar(32)
-  spacing    String?   @db.VarChar(32)
-  columns    Int       @default(3)
-  responsive Json?
-  customCss  String?   @db.Text // sanitized before storage
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
-
-  wall SocialWall @relation(fields: [wallId], references: [id], onDelete: Cascade)
-}
-
-model WallEmbed {
-  id             String   @id @default(cuid())
-  wallId         String   @unique
-  allowedOrigins Json?
-  enabled        Boolean  @default(true)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  wall SocialWall @relation(fields: [wallId], references: [id], onDelete: Cascade)
-}
-
-model WallView {
-  id           String      @id @default(cuid())
-  wallId       String
-  occurredAt   DateTime    @default(now())
-  context      ViewContext @default(WALL)
-  referrerHost String?     @db.VarChar(191)
-  country      String?     @db.VarChar(2)
-  sessionHash  String?     @db.VarChar(64)
-  ipHash       String?     @db.VarChar(64)
-
-  wall SocialWall @relation(fields: [wallId], references: [id], onDelete: Cascade)
-
-  @@index([wallId, occurredAt])
-}
-
-model WallPost {
-  id        String   @id @default(cuid())
-  wallId    String
+model SavedPost {
   postId    String
-  sortOrder Int      @default(0)
+  userId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
-  wall SocialWall @relation(fields: [wallId], references: [id], onDelete: Cascade)
-  post SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
-
-  @@unique([wallId, postId])
-  @@index([wallId, sortOrder])
+  @@id([postId, userId])
+  @@index([userId, createdAt])
 }
 
-// ---------------------------------------------------------------------------
-// Events
-// ---------------------------------------------------------------------------
+// ───────────────────────────────────────── STORIES
 
-model Event {
-  id                 String   @id @default(cuid())
-  organizationId     String
-  wallId             String?
-  name               String
-  startsAt           DateTime?
-  endsAt             DateTime?
-  submissionsEnabled Boolean  @default(true)
-  requireApproval    Boolean  @default(true)
-  submissionToken    String   @unique @db.VarChar(191)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+model Story {
+  id        String      @id @default(cuid())
+  authorId  String
+  author    User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  mediaUrl  String      @db.Text
+  mediaType MediaType
+  caption   String?     @db.VarChar(200)
+  createdAt DateTime    @default(now())
+  expiresAt DateTime // createdAt + 24h, set in code
+  views     StoryView[]
 
-  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  wall         SocialWall?       @relation(fields: [wallId], references: [id], onDelete: SetNull)
-  submissions  EventSubmission[]
-  qrCodes      QRCode[]
-
-  @@index([organizationId])
+  @@index([authorId, expiresAt])
+  @@index([expiresAt])
 }
 
-model EventSubmission {
-  id            String           @id @default(cuid())
-  eventId       String
-  postId        String?
-  submitterName String?
-  caption       String?          @db.Text
-  linkUrl       String?          @db.Text
-  status        SubmissionStatus @default(PENDING)
-  ipHash        String?          @db.VarChar(64)
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
+model StoryView {
+  storyId  String
+  userId   String
+  story    Story    @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  viewedAt DateTime @default(now())
 
-  event Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  post  SocialPost? @relation(fields: [postId], references: [id], onDelete: SetNull)
-
-  @@index([eventId, status])
+  @@id([storyId, userId])
 }
 
-model QRCode {
-  id         String   @id @default(cuid())
-  wallId     String?
-  eventId    String?
-  targetUrl  String   @db.Text
-  storageKey String?
-  createdAt  DateTime @default(now())
+// ───────────────────────────────────────── CHAT
 
-  wall  SocialWall? @relation(fields: [wallId], references: [id], onDelete: Cascade)
-  event Event?      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+model Conversation {
+  id            String    @id @default(cuid())
+  isGroup       Boolean   @default(false)
+  name          String?   @db.VarChar(100) // group name
+  photoUrl      String?   @db.Text // group photo
+  createdById   String?
+  lastMessageAt DateTime?
+  createdAt     DateTime  @default(now())
 
-  @@index([wallId])
-  @@index([eventId])
+  participants ConversationParticipant[]
+  messages     Message[]
+  calls        Call[]
+
+  @@index([lastMessageAt])
 }
 
-// ---------------------------------------------------------------------------
-// Administration
-// ---------------------------------------------------------------------------
+model ConversationParticipant {
+  conversationId String
+  userId         String
+  role           ParticipantRole @default(MEMBER)
+  joinedAt       DateTime        @default(now())
+  leftAt         DateTime?
+  lastReadAt     DateTime? // for unread counts
+  isMuted        Boolean         @default(false)
+  isPinned       Boolean         @default(false)
+  isArchived     Boolean         @default(false)
+  clearedAt      DateTime? // "clear history for me" watermark
 
-model AuditLog {
-  id             String   @id @default(cuid())
-  actorId        String?
-  organizationId String?
-  action         String   @db.VarChar(191)
-  entityType     String?  @db.VarChar(64)
-  entityId       String?  @db.VarChar(191)
-  metadata       Json?
-  ip             String?  @db.VarChar(64)
-  createdAt      DateTime @default(now())
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  actor        User?         @relation(fields: [actorId], references: [id], onDelete: SetNull)
-  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
-
-  @@index([organizationId, createdAt])
-  @@index([actorId, createdAt])
-  @@index([action])
+  @@id([conversationId, userId])
+  @@index([userId])
 }
 
-model SupportTicket {
-  id             String         @id @default(cuid())
-  organizationId String?
-  userId         String?
-  subject        String
-  body           String         @db.Text
-  status         TicketStatus   @default(OPEN)
-  priority       TicketPriority @default(NORMAL)
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
-
-  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
-  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
-
-  @@index([status, createdAt])
+enum ParticipantRole {
+  ADMIN
+  MEMBER
 }
 
-model PlatformSetting {
-  id        String   @id @default(cuid())
-  key       String   @unique @db.VarChar(191)
-  value     Json
+model Message {
+  id                   String      @id @default(cuid())
+  conversationId       String
+  senderId             String
+  type                 MessageType @default(TEXT)
+  body                 String?     @db.Text // text / caption
+  mediaUrl             String?     @db.Text // image/video/file/voice
+  mediaName            String?     @db.VarChar(255)
+  mediaSize            Int?
+  mediaDuration        Int? // voice/video seconds
+  replyToId            String?
+  forwardedFromId      String?
+  forwardedFrom        Message?    @relation("ForwardedMessages", fields: [forwardedFromId], references: [id], onDelete: SetNull)
+  forwards             Message[]   @relation("ForwardedMessages")
+  sharedPostId         String?
+  clientTempId         String? // optimistic-UI reconciliation
+  isEdited             Boolean     @default(false)
+  editedAt             DateTime?
+  deletedForEveryoneAt DateTime? // tombstone when set
+  createdAt            DateTime    @default(now())
+
+  conversation Conversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User              @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  replyTo      Message?          @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies      Message[]         @relation("MessageReplies")
+  sharedPost   Post?             @relation(fields: [sharedPostId], references: [id], onDelete: SetNull)
+  reactions    MessageReaction[]
+  reads        MessageRead[]
+  deletedFor   DeletedMessage[]
+
+  @@index([conversationId, createdAt])
+  @@index([clientTempId])
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  VIDEO
+  FILE
+  VOICE
+  POST_SHARE
+  CALL_LOG
+  SYSTEM
+}
+
+model MessageReaction {
+  messageId String
+  userId    String
+  emoji     String   @db.VarChar(16)
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+
+  @@id([messageId, userId, emoji])
 }
 
-model FeatureFlag {
-  id        String   @id @default(cuid())
-  key       String   @unique @db.VarChar(191)
-  enabled   Boolean  @default(false)
-  rules     Json?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+model MessageRead {
+  messageId String
+  userId    String // who has seen it
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  readAt    DateTime @default(now())
+
+  @@id([messageId, userId])
+  @@index([userId])
+}
+
+model DeletedMessage {
+  messageId String
+  userId    String
+  message   Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, userId])
+}
+
+// ───────────────────────────────────────── CALLS
+
+model Call {
+  id             String     @id @default(cuid())
+  conversationId String
+  callerId       String
+  calleeId       String
+  type           CallType
+  status         CallStatus @default(RINGING)
+  startedAt      DateTime? // when accepted
+  endedAt        DateTime?
+  durationSec    Int?
+  createdAt      DateTime   @default(now())
+
+  // Per-user "remove from my history" flags (docs/05 — DELETE /api/calls/[id])
+  hiddenForCaller Boolean @default(false)
+  hiddenForCallee Boolean @default(false)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  caller       User         @relation("Caller", fields: [callerId], references: [id], onDelete: Cascade)
+  callee       User         @relation("Callee", fields: [calleeId], references: [id], onDelete: Cascade)
+
+  @@index([callerId, createdAt])
+  @@index([calleeId, createdAt])
+}
+
+enum CallType {
+  AUDIO
+  VIDEO
+}
+
+enum CallStatus {
+  RINGING
+  ONGOING
+  ENDED
+  DECLINED
+  MISSED
+  BUSY
+  CANCELLED
+}
+
+// ───────────────────────────────────────── NOTIFICATIONS & REPORTS
+
+model Notification {
+  id             String           @id @default(cuid())
+  recipientId    String
+  actorId        String
+  type           NotificationType
+  postId         String?
+  commentId      String?
+  conversationId String?
+  messageId      String?
+  message        String?          @db.VarChar(255)
+  isRead         Boolean          @default(false)
+  createdAt      DateTime         @default(now())
+
+  recipient User @relation("NotifRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor     User @relation("NotifActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, isRead, createdAt])
+  @@index([recipientId, conversationId, createdAt])
+}
+
+enum NotificationType {
+  POST_LIKE
+  COMMENT
+  COMMENT_LIKE
+  COMMENT_REPLY
+  FOLLOW
+  FOLLOW_REQUEST
+  MENTION
+  TAG
+  MISSED_CALL
+  STORY_REPLY
+  NEW_MESSAGE
+}
+
+model Report {
+  id         String       @id @default(cuid())
+  reporterId String
+  targetType ReportTarget
+  targetId   String
+  reason     String       @db.VarChar(100)
+  details    String?      @db.Text
+  createdAt  DateTime     @default(now())
+  reporter   User         @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@index([targetType, targetId])
+}
+
+enum ReportTarget {
+  POST
+  USER
+  MESSAGE
+  COMMENT
 }

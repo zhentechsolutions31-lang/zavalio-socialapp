@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Social Media App — Complete Build Documentation
 
-## Getting Started
+A full-featured social media application built with **Next.js + Prisma + MySQL**, with real-time chat and audio/video calls via **Socket.IO + WebRTC**.
 
-First, run the development server:
+This folder contains **everything** needed to build the app — requirements, architecture, database schema, API spec, socket events, UI rules, and step-by-step phase tasks written for **Google Antigravity** (or any AI coding agent / developer).
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+---
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Tech Stack
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Layer | Technology |
+|---|---|
+| Framework | Next.js 14+ (App Router, TypeScript) |
+| Styling | Tailwind CSS + shadcn/ui |
+| Database | MySQL 8 (via Prisma ORM) |
+| Auth | NextAuth.js (Credentials provider) — **no email verification**, signup + login only |
+| Passwords | bcryptjs hashing |
+| Real-time | Socket.IO (custom Node server) |
+| Calls | WebRTC (peer-to-peer) + Socket.IO signaling |
+| File uploads | UploadThing or Cloudinary (images, videos, voice notes, chat files) |
+| State / data fetching | TanStack Query (React Query) + Zustand (UI/chat state) |
+| Forms / validation | React Hook Form + Zod |
+| Icons | lucide-react |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+---
 
-## Learn More
+## Documentation Map
 
-To learn more about Next.js, take a look at the following resources:
+| File | What it covers |
+|---|---|
+| `docs/01-PRD.md` | Product requirements, user stories, scope, non-goals |
+| `docs/02-FEATURES.md` | Every feature in detail (auth, posts, chat, calls, notifications…) |
+| `docs/03-ARCHITECTURE.md` | System architecture, folder structure, how Socket.IO runs with Next.js |
+| `docs/04-DATABASE-SCHEMA.md` | Complete Prisma schema + table explanations + indexes |
+| `docs/05-API-SPEC.md` | Every REST endpoint with request/response examples |
+| `docs/06-SOCKET-EVENTS.md` | All Socket.IO events, payloads, rooms, presence, typing, receipts |
+| `docs/07-WEBRTC-CALLS.md` | Audio/video call flow, signaling, call states, TURN/STUN |
+| `docs/08-UI-UX.md` | Design system, responsive rules, **chat UI behavior system** |
+| `docs/09-ENV-SETUP.md` | Environment variables, local setup steps, commands |
+| `docs/10-DEPLOYMENT.md` | Production deployment (app + socket server + MySQL + TURN) |
+| `ANTIGRAVITY-MASTER-PROMPT.md` | Master instructions to give Antigravity before starting |
+| `tasks/PHASE-0 … PHASE-7` | Phase-by-phase task files — feed one phase at a time to Antigravity |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## How to Build With Antigravity
 
-## Deploy on Vercel
+1. Create the project folder and put this whole documentation folder inside it as `/docs`.
+2. Open `ANTIGRAVITY-MASTER-PROMPT.md`, copy its content, and give it to Antigravity as the first instruction.
+3. Then feed the phase files **in order**: `tasks/PHASE-0-SETUP.md` → `PHASE-1` → … → `PHASE-7`.
+4. After each phase, run the **Acceptance Criteria** checklist at the bottom of that phase file. Do not move to the next phase until all criteria pass.
+5. Keep `docs/` files unchanged during the build — they are the single source of truth. If a conflict appears, the docs win.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Build Phases (summary)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Phase | Deliverable |
+|---|---|
+| Phase 0 | Project setup: Next.js, Tailwind, Prisma + MySQL, Socket.IO server skeleton |
+| Phase 1 | Auth (signup/login, no email verification) + user profile (create/update) |
+| Phase 2 | Posts & feed: create post, media, like, comment, share, save |
+| Phase 3 | Social graph: follow/unfollow, search, suggestions, block/mute |
+| Phase 4 | Real-time chat: 1-to-1 + group messaging, Socket.IO, full chat behavior |
+| Phase 5 | Audio & video calls: WebRTC 1-to-1, call UI, call history |
+| Phase 6 | Notifications (real-time) + Stories (24h) |
+| Phase 7 | Polish: responsive pass, dark mode, performance, security, deployment |
+
+---
+
+## Core Rules (never break)
+
+- **No email verification.** Signup = name + username + email + password → account active immediately.
+- Passwords are **always** hashed (bcrypt). Never store or log plain passwords.
+- Every API route checks the session server-side. Never trust a `userId` sent from the client.
+- All lists (feed, comments, messages) use **cursor pagination**.
+- Chat must feel instant: **optimistic UI** for sending messages, then reconcile with the server ack.
+- Mobile-first responsive: the app must be fully usable at 360px width.
