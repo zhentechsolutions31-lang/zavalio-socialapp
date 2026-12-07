@@ -14,9 +14,9 @@ export function TopBar() {
       <Link
         href="/feed"
         className="text-xl font-bold text-brand-gradient mr-auto"
-        aria-label="SocialApp home"
+        aria-label="Zavalio home"
       >
-        SocialApp
+        Zavalio
       </Link>
 
       <div className="flex items-center gap-2">

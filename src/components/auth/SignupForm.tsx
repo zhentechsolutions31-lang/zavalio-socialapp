@@ -58,7 +58,7 @@ export function SignupForm() {
 
   return (
     <div className="rounded-2xl border border-border bg-card p-8 shadow-sm">
-      <h1 className="text-2xl font-bold text-brand-gradient mb-2">SocialApp</h1>
+      <h1 className="text-2xl font-bold text-brand-gradient mb-2">Zavalio</h1>
       <p className="text-muted-foreground mb-6">Create your account</p>
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">

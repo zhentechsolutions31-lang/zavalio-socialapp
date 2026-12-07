@@ -53,9 +53,9 @@ export function Sidebar() {
       <Link
         href="/feed"
         className="mb-8 px-3 text-2xl font-bold text-brand-gradient"
-        aria-label="SocialApp home"
+        aria-label="Zavalio home"
       >
-        SocialApp
+        Zavalio
       </Link>
 
       {/* Nav */}
