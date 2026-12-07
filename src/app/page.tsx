@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { SiteHeader } from "@/src/components/marketing/SiteHeader";
 import { SiteFooter } from "@/src/components/marketing/SiteFooter";
+import { StoreBadges } from "@/src/components/marketing/StoreBadges";
 
 const INTEREST_CHIPS = [
   "MOVIES",
@@ -141,6 +142,9 @@ export default async function RootPage() {
             <p className="mt-5 text-sm text-white/75">
               Free to join · No card needed · Set up in minutes
             </p>
+            <div className="mt-6">
+              <StoreBadges />
+            </div>
           </div>
           <LivesMockup />
         </div>
@@ -442,6 +446,9 @@ export default async function RootPage() {
             >
               Log in
             </Link>
+          </div>
+          <div className="mt-8 flex justify-center">
+            <StoreBadges />
           </div>
         </div>
       </section>
