@@ -23,10 +23,10 @@
 
 - [ ] `useSocket` production version: connect after login with token, reconnect handling per `docs/06`, global listeners for `notification:new`, `chatlist:update`, presence
 - [ ] Zustand `useChatStore`: conversations cache, messages per conversation, typing map, presence map, openChatId
-- [ ] Chat list page (`/messages`): rows per `docs/08 §5.6` (online dot, preview with ticks for my last message, unread badge, muted/pinned states), search filter, long-press/hover actions (pin/mute/archive/delete), "New chat" button → user search → starts chat; "New group" flow (pick members → name/photo → create)
-- [ ] Chat window (`/messages/[id]`): header (avatar, name, presence/typing status line, audio/video call buttons — wired in Phase 5, render disabled-for-now), message list per `docs/08 §5.1–5.4` (grouping, separators, unread divider, scroll management, load-older without jump, jump-to-bottom button), composer per §5.3 (auto-grow, emoji picker, attach menu: image/video/file via UploadThing `chatMediaUploader`, voice recorder with hold-to-record + slide-cancel using MediaRecorder → `audio/webm`)
+- [x] Chat list page (`/messages`): rows per `docs/08 §5.6` (online dot, preview with ticks for my last message, unread badge, muted/pinned states), search filter, long-press/hover actions (pin/mute/archive/delete), "New chat" button → user search → starts chat; "New group" flow (pick members → name/photo → create)
+- [x] Chat window (`/messages/[id]`): header (avatar, name, presence/typing status line, audio/video call buttons — wired in Phase 5, render disabled-for-now), message list per `docs/08 §5.1–5.4` (grouping, separators, unread divider, scroll management, load-older without jump, jump-to-bottom button), composer per §5.3 (auto-grow, emoji picker, attach menu: image/video/file via UploadThing `chatMediaUploader`, voice recorder with hold-to-record + slide-cancel using MediaRecorder → `audio/webm`)
 - [ ] Message sending pipeline exactly per `docs/06` send flow: optimistic bubble → ack reconcile → delivered/seen tick updates; failure state + retry; offline queue in localStorage flushed on reconnect
-- [ ] Message actions: reply (swipe on mobile, hover on desktop) with quote rendering + tap-to-scroll-to-original; reactions (picker + pill + who-reacted sheet); edit (15-min window, "edited" label); delete for me / everyone (tombstone); copy; forward (chat picker); info sheet (seen-by/delivered-to)
+- [x] Message actions: reply (swipe on mobile, hover on desktop) with quote rendering + tap-to-scroll-to-original; reactions (picker + pill + who-reacted sheet); edit (15-min window, "edited" label); delete for me / everyone (tombstone); copy; forward (chat picker); info sheet (seen-by/delivered-to)
 - [ ] Auto mark-read while chat open (debounced), typing emit on keystrokes (throttled, stop on send/blur)
 - [ ] Group info page/panel: photo/name edit (admin), members list with roles, add members, remove/promote/demote (admin), leave group; system messages for membership changes (socket server writes SYSTEM messages)
 - [ ] Share a post into chat: post card ⋯ → "Send in chat" → chat picker → POST_SHARE message rendering the post thumbnail + caption (tap → post detail)
@@ -38,7 +38,7 @@
 - [ ] Image, video, file, and voice-note messages send and render correctly on mobile + desktop
 - [ ] Reply, reaction, edit, delete-for-everyone (tombstone), forward all work live on the other side without refresh
 - [ ] Group chat: 3 members chat, admin adds/removes a member, system messages appear, group typing shows names
-- [ ] Unread badges on chat list + nav clear when the chat is opened; muted chat accumulates a grey badge only
+- [x] Unread badges on chat list + nav clear when the chat is opened; muted chat accumulates a grey badge only
 - [ ] Kill the socket server mid-chat → banner shows reconnecting; compose a message offline → it sends automatically when the server returns
 - [ ] History loads older messages on scroll-up with no scroll jump; unread divider appears at the right place on reopen
 - [ ] A blocked user cannot message me (send fails with BLOCKED); a FOLLOWERS-privacy user can't be messaged by non-followers

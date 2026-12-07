@@ -10,6 +10,7 @@ export function ExploreClient() {
       layout="grid"
       emptyTitle="Nothing to explore yet"
       emptyDescription="Public posts with photos and videos will appear here."
+      emptyCta={{ label: "Find people", href: "/suggestions" }}
       className="max-w-[960px]"
     />
   );

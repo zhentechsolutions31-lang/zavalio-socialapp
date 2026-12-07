@@ -7,13 +7,17 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Archive,
   BellOff,
+  Check,
+  CheckCheck,
   MessageCircle,
   MoreHorizontal,
   Pin,
   Plus,
   Search,
   SquarePen,
+  Trash2,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/src/components/ui/button";
 import {
   DropdownMenu,
@@ -29,8 +33,9 @@ import {
   conversationAvatar,
   conversationTitle,
   messagePreview,
+  otherParticipant,
 } from "@/src/components/chat/chat-utils";
-import { apiGet, apiPatch } from "@/src/lib/api";
+import { apiDelete, apiGet, apiPatch } from "@/src/lib/api";
 import { useChatStore } from "@/src/store/useChatStore";
 import { cn, timeAgo } from "@/src/lib/utils";
 import type { ConversationDTO } from "@/src/types";
@@ -43,6 +48,7 @@ export function ConversationList({ onNewChat }: ConversationListProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
   const conversations = useChatStore((state) => state.conversations);
+  const presence = useChatStore((state) => state.presence);
   const upsertConversation = useChatStore((state) => state.upsertConversation);
   const updatePreview = useChatStore(
     (state) => state.updateConversationPreview,
@@ -119,6 +125,22 @@ export function ConversationList({ onNewChat }: ConversationListProps) {
       }
     } catch {
       // Keep the previous state; the menu can be used again after the error.
+    }
+  }
+
+  async function deleteChat(conversation: ConversationDTO) {
+    if (
+      !window.confirm(
+        "Delete this conversation for you? Messages will be removed from your account. This cannot be undone.",
+      )
+    )
+      return;
+    try {
+      await apiDelete(`/api/conversations/${conversation.id}`);
+      useChatStore.getState().removeConversation(conversation.id);
+      toast.success("Conversation deleted");
+    } catch {
+      toast.error("Could not delete conversation.");
     }
   }
 
@@ -203,6 +225,15 @@ export function ConversationList({ onNewChat }: ConversationListProps) {
                 (item) => item.userId === viewerId,
               );
               const active = pathname === `/messages/${conversation.id}`;
+              const otherUserId = conversation.isGroup
+                ? undefined
+                : otherParticipant(conversation, viewerId)?.userId;
+              const isOnline = otherUserId
+                ? presence[otherUserId]?.online
+                : false;
+              const lastMessage = conversation.lastMessage;
+              const lastMessageMine =
+                lastMessage?.senderId === viewerId;
               return (
                 <li
                   key={conversation.id}
@@ -222,12 +253,20 @@ export function ConversationList({ onNewChat }: ConversationListProps) {
                       })
                     }
                   >
-                    <UserAvatar
-                      name={avatar.name}
-                      username={avatar.username}
-                      avatarUrl={avatar.avatarUrl}
-                      size="md"
-                    />
+                    <span className="relative shrink-0">
+                      <UserAvatar
+                        name={avatar.name}
+                        username={avatar.username}
+                        avatarUrl={avatar.avatarUrl}
+                        size="md"
+                      />
+                      {isOnline && (
+                        <span
+                          className="border-background absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 bg-green-500"
+                          aria-label="Online"
+                        />
+                      )}
+                    </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
                         <span className="truncate text-sm font-semibold">
@@ -241,6 +280,15 @@ export function ConversationList({ onNewChat }: ConversationListProps) {
                         )}
                       </span>
                       <span className="mt-0.5 flex items-center gap-2">
+                        {lastMessageMine &&
+                          !lastMessage.id.startsWith("temp:") &&
+                          (lastMessage.deliveryStatus === "seen" ? (
+                            <CheckCheck className="text-primary size-3.5 shrink-0" />
+                          ) : lastMessage.deliveryStatus === "delivered" ? (
+                            <CheckCheck className="text-muted-foreground size-3.5 shrink-0" />
+                          ) : (
+                            <Check className="text-muted-foreground size-3.5 shrink-0" />
+                          ))}
                         <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
                           {messagePreview(conversation.lastMessage, viewerId)}
                         </span>
@@ -255,7 +303,14 @@ export function ConversationList({ onNewChat }: ConversationListProps) {
                   {(conversation.unreadCount > 0 || own) && (
                     <div className="flex shrink-0 items-center gap-1">
                       {conversation.unreadCount > 0 && (
-                        <span className="bg-primary text-primary-foreground flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-semibold">
+                        <span
+                          className={cn(
+                            "flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-semibold",
+                            own?.isMuted
+                              ? "bg-muted text-muted-foreground"
+                              : "bg-primary text-primary-foreground",
+                          )}
+                        >
                           {conversation.unreadCount > 99
                             ? "99+"
                             : conversation.unreadCount}
@@ -306,6 +361,14 @@ export function ConversationList({ onNewChat }: ConversationListProps) {
                             {tab === "archived"
                               ? "Unarchive chat"
                               : "Archive chat"}
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            variant="destructive"
+                            onClick={() => void deleteChat(conversation)}
+                          >
+                            <Trash2 className="size-4" />
+                            Delete chat
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>

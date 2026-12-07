@@ -9,6 +9,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
+import dynamic from "next/dynamic";
 import { toast } from "sonner";
 import { useSocket } from "@/src/hooks/useSocket";
 import { useWebRTC } from "@/src/hooks/useWebRTC";
@@ -22,8 +23,16 @@ import type {
   ConversationDTO,
   UserDTO,
 } from "@/src/types";
-import { CallScreen } from "@/src/components/calls/CallScreen";
 import { IncomingCallModal } from "@/src/components/calls/IncomingCallModal";
+
+// Lazy-load the call screen (same pattern as StoriesLazy): it needs browser
+// media APIs, so ssr: false. The chunk only loads once a call is active —
+// see the screenState gate at the bottom of this provider.
+const CallScreen = dynamic(
+  () =>
+    import("@/src/components/calls/CallScreen").then((m) => m.CallScreen),
+  { ssr: false },
+);
 
 interface StartCallInput {
   remoteUser: UserDTO;
@@ -387,11 +396,15 @@ export function CallProvider({ children }: { children: ReactNode }) {
     ],
   );
 
+  // The call screen returns null while idle, so only mount it once a call
+  // is in progress — this keeps its chunk out of the initial bundle.
+  const callActive = useCallStore((state) => state.screenState !== "idle");
+
   return (
     <CallContext.Provider value={value}>
       {children}
       <IncomingCallModal />
-      <CallScreen />
+      {callActive && <CallScreen />}
     </CallContext.Provider>
   );
 }

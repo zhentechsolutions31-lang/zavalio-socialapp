@@ -18,8 +18,8 @@
 - [ ] Create `socket-server/`: Node + TypeScript + `socket.io`, `jsonwebtoken`, `@prisma/client`; copy schema into `socket-server/prisma/schema.prisma`; server starts, has JWT auth middleware (verifies token, sets `socket.data.userId`, joins `user:{id}` room), logs connections, exposes `POST /internal/emit` guarded by `INTERNAL_API_SECRET`, and a `/health` endpoint
 - [ ] Create `src/lib/socket.ts` (client singleton) and `useSocket` hook that fetches `/api/socket-token` (stub the API route to return a dev token signed with NEXTAUTH_SECRET for the logged-in demo user — real session wiring comes in Phase 1) and connects
 - [ ] Show a small "socket connected" indicator in the top bar (dev only) proving the round trip works
-- [ ] Add `.env.example` files (app + socket server) exactly per `docs/09`
-- [ ] `README` in project root: how to run both servers + MySQL (from `docs/09 §2`)
+- [x] Add `.env.example` files (app + socket server) exactly per `docs/09` — root file now documents Cloudinary as the upload provider per DECISIONS.md (docs/09 still names UploadThing; see DECISIONS.md "Uploads")
+- [x] `README` in project root: how to run both servers + MySQL (from `docs/09 §2`)
 
 ## Acceptance Criteria
 

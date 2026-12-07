@@ -43,6 +43,32 @@ This folder contains **everything** needed to build the app — requirements, ar
 
 ---
 
+## Run locally
+
+From `docs/09-ENV-SETUP.md §2`:
+
+```bash
+# 1. MySQL 8: create the database (or use an existing local MySQL)
+docker run --name social-mysql -e MYSQL_ROOT_PASSWORD=password \
+  -e MYSQL_DATABASE=social_app -p 3306:3306 -d mysql:8
+# (or: CREATE DATABASE social_app;)
+
+# 2. Main app
+npm install
+cp .env.example .env        # fill in values (see docs/09 §1)
+npx prisma migrate deploy   # applies the migrations in prisma/migrations/
+# (or: npx prisma db push — for dev only, skips the migration history)
+npm run dev                 # http://localhost:3000
+
+# 3. Socket server (second terminal)
+cd socket-server
+npm install
+cp .env.example .env        # same DATABASE_URL / NEXTAUTH_SECRET / INTERNAL_API_SECRET
+npm run dev                 # http://localhost:4000
+```
+
+---
+
 ## How to Build With Antigravity
 
 1. Create the project folder and put this whole documentation folder inside it as `/docs`.

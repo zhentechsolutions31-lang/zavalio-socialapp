@@ -16,9 +16,9 @@
 - [ ] Notification creation helper in the app (`src/lib/notify.ts`) that writes the Notification row AND calls the socket server `POST /internal/emit` — used by all routes in this and later phases
 
 ### UI
-- [ ] `PostComposer`: avatar + expanding textarea, media attach with previews (remove/reorder images), character count, location input (optional), Post button with upload progress; on submit, prepend the new post to the feed (optimistic)
-- [ ] `PostCard` per `docs/08 §4`: header + menu (copy link, save, report stub, delete/edit for owner), media carousel (swipe + dots) / video (IntersectionObserver autoplay muted, tap to unmute), double-tap-to-like heart animation, action row, likes summary ("Liked by @x and N others" → likers modal), caption with linked hashtags/mentions, comments preview
-- [ ] Home feed page: composer on top, infinite scroll (IntersectionObserver + TanStack Query `useInfiniteQuery`), skeleton cards while loading, empty state ("Follow people to see their posts" + suggestions teaser)
+- [x] `PostComposer`: avatar + expanding textarea, media attach with previews (remove/reorder images), character count, location input (optional), Post button with upload progress; on submit, prepend the new post to the feed (optimistic)
+- [x] `PostCard` per `docs/08 §4`: header + menu (copy link, save, report stub, delete/edit for owner), media carousel (swipe + dots) / video (IntersectionObserver autoplay muted, tap to unmute), double-tap-to-like heart animation, action row, likes summary ("Liked by @x and N others" → likers modal), caption with linked hashtags/mentions, comments preview
+- [x] Home feed page: composer on top, infinite scroll (IntersectionObserver + TanStack Query `useInfiniteQuery`), skeleton cards while loading, empty state ("Follow people to see their posts" + suggestions teaser)
 - [ ] Post detail: route `/post/[id]` (page on desktop, same view reused) with full `CommentSection`: comment input, comment rows (avatar, name, body, like button + count, reply button, time), replies expandable, pinned comment first with 📌 label
 - [ ] Explore page: media grid (3 cols), tap → post detail
 - [ ] Profile Posts/Media tabs now show real data; Saved page shows saved posts grid/list

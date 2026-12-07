@@ -15,6 +15,7 @@ export const commentAccessSelect = {
   authorId: true,
   postId: true,
   parentId: true,
+  body: true,
   author: {
     select: { id: true, isDeactivated: true },
   },

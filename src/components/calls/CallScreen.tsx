@@ -129,6 +129,20 @@ export function CallScreen() {
   const [pip, setPip] = useState<{ x: number; y: number } | null>(null);
   const dragRef = useRef<{ dx: number; dy: number } | null>(null);
 
+  // Esc never ends an active call (too destructive for a stray keypress).
+  // Once the call has ended, Esc just dismisses the "Call ended" screen
+  // early — it auto-resets after 2s anyway.
+  useEffect(() => {
+    if (screenState !== "ended") return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        useCallStore.getState().reset();
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [screenState]);
+
   if (screenState === "idle" || !remoteUser) return null;
 
   const isVideo = callType === "VIDEO";

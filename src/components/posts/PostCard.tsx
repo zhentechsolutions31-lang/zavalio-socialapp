@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { Bookmark, Heart, MapPin, MessageCircle, Send } from "lucide-react";
@@ -15,11 +15,11 @@ import { PostMedia } from "@/src/components/posts/PostMedia";
 import { PostMenu } from "@/src/components/posts/PostMenu";
 import { PostCommentsPreview } from "@/src/components/posts/PostCommentsPreview";
 import { RichText } from "@/src/components/posts/RichText";
-import { apiDelete, apiPatch, apiPost } from "@/src/lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost } from "@/src/lib/api";
 import { useUIStore } from "@/src/store/useUIStore";
 import { CAPTION_MAX } from "@/src/lib/constants";
 import { cn, timeAgo } from "@/src/lib/utils";
-import type { PostDTO } from "@/src/types";
+import type { PostDTO, UserDTO } from "@/src/types";
 
 interface PostCardProps {
   post: PostDTO;
@@ -53,6 +53,20 @@ export function PostCard({
   const [location, setLocation] = useState(post.location);
   const [expanded, setExpanded] = useState(false);
   const [likesOpen, setLikesOpen] = useState(false);
+
+  // First liker for the "Liked by @x and N others" summary. Fetched lazily
+  // (limit=1) only when the post has likes; shares nothing with the modal's
+  // paginated ["post-likes", id] query.
+  const firstLikerQuery = useQuery({
+    queryKey: ["post-first-liker", post.id],
+    queryFn: () =>
+      apiGet<{ items: UserDTO[]; nextCursor: string | null }>(
+        `/api/posts/${post.id}/likes?limit=1`,
+      ),
+    enabled: likesCount > 0,
+    staleTime: 60_000,
+  });
+  const firstLiker = firstLikerQuery.data?.items[0] ?? null;
 
   const [isEditing, setIsEditing] = useState(false);
   const [draftCaption, setDraftCaption] = useState(post.caption ?? "");
@@ -111,6 +125,9 @@ export function PostCard({
       void queryClient.invalidateQueries({ queryKey: ["liked"] });
       void queryClient.invalidateQueries({
         queryKey: ["post-likes", post.id],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["post-first-liker", post.id],
       });
     } catch {
       setLiked(!next);
@@ -241,6 +258,8 @@ export function PostCard({
         <PostMenu
           post={post}
           isOwner={isOwner}
+          saved={saved}
+          onSaveToggle={toggleSave}
           onDeleted={handleDeleted}
           onUpdated={onUpdated}
           onEditToggle={startEdit}
@@ -321,8 +340,33 @@ export function PostCard({
           onClick={() => setLikesOpen(true)}
           className="text-muted-foreground hover:text-foreground block px-3 pt-1 text-sm"
         >
-          <span className="text-foreground font-semibold">{likesCount}</span>{" "}
-          {likesCount === 1 ? "like" : "likes"}
+          {firstLiker ? (
+            <>
+              Liked by{" "}
+              <span className="text-foreground font-semibold">
+                {firstLiker.id === session?.user?.id
+                  ? "you"
+                  : `@${firstLiker.username}`}
+              </span>
+              {likesCount > 1 && (
+                <>
+                  {" "}
+                  and{" "}
+                  <span className="text-foreground font-semibold">
+                    {likesCount - 1}
+                  </span>{" "}
+                  {likesCount - 1 === 1 ? "other" : "others"}
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <span className="text-foreground font-semibold">
+                {likesCount}
+              </span>{" "}
+              {likesCount === 1 ? "like" : "likes"}
+            </>
+          )}
         </button>
       )}
 

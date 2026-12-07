@@ -21,6 +21,8 @@ export default async function EditProfilePage() {
       location: true,
       avatarUrl: true,
       coverUrl: true,
+      dateOfBirth: true,
+      gender: true,
       isPrivate: true,
       showLastSeen: true,
       whoCanMessage: true,
@@ -32,7 +34,14 @@ export default async function EditProfilePage() {
   return (
     <div className="max-w-[630px] mx-auto px-4 py-6">
       <h1 className="text-xl font-semibold mb-6">Edit Profile</h1>
-      <EditProfileForm user={user} />
+      <EditProfileForm
+        user={{
+          ...user,
+          dateOfBirth: user.dateOfBirth
+            ? user.dateOfBirth.toISOString().slice(0, 10)
+            : null,
+        }}
+      />
     </div>
   );
 }

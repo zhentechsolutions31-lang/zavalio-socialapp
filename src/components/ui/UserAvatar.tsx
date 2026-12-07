@@ -20,26 +20,26 @@ const SIZE_MAP = {
   xl: { px: 80, cls: "h-20 w-20 text-xl" },
 } as const;
 
-// Generate a stable background color from the username/name
+// Generate a stable background color from the username/name.
+// Teal/blue family only, per the Tagged design system (brand teal #00838F,
+// gradient blues #009688/#0F68A9, info blue #0270C9, plus success greens).
 function colorFromString(s: string): string {
   const palette = [
-    "bg-red-500",
-    "bg-orange-500",
-    "bg-amber-500",
-    "bg-yellow-500",
-    "bg-lime-500",
-    "bg-green-500",
-    "bg-emerald-500",
+    "bg-teal-800",
+    "bg-teal-700",
+    "bg-teal-600",
+    "bg-[#00838F]",
     "bg-teal-500",
-    "bg-cyan-500",
-    "bg-sky-500",
-    "bg-blue-500",
-    "bg-indigo-500",
-    "bg-violet-500",
-    "bg-purple-500",
-    "bg-fuchsia-500",
-    "bg-pink-500",
-    "bg-rose-500",
+    "bg-cyan-800",
+    "bg-cyan-700",
+    "bg-cyan-600",
+    "bg-[#0270C9]",
+    "bg-[#0F68A9]",
+    "bg-blue-800",
+    "bg-blue-700",
+    "bg-blue-600",
+    "bg-emerald-700",
+    "bg-green-700",
   ];
   let hash = 0;
   for (let i = 0; i < s.length; i++) {

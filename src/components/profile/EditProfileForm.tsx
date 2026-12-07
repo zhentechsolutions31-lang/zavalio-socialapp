@@ -14,6 +14,7 @@ import { UserAvatar } from "@/src/components/ui/UserAvatar";
 import { Switch } from "@/src/components/ui/switch";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
+import { uploadToCloudinary } from "@/src/lib/upload";
 
 type FormValues = z.infer<typeof updateProfileSchema>;
 
@@ -26,6 +27,8 @@ interface User {
   location?: string | null;
   avatarUrl?: string | null;
   coverUrl?: string | null;
+  dateOfBirth?: string | null;
+  gender?: string | null;
   isPrivate: boolean;
   showLastSeen: boolean;
   whoCanMessage: string;
@@ -35,6 +38,27 @@ export function EditProfileForm({ user }: { user: User }) {
   const router = useRouter();
   const { update: updateSession } = useSession();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const [coverUploading, setCoverUploading] = useState(false);
+
+  async function handleImageUpload(
+    file: File | undefined,
+    field: "avatarUrl" | "coverUrl",
+  ) {
+    if (!file) return;
+    const setUploading =
+      field === "avatarUrl" ? setAvatarUploading : setCoverUploading;
+    setUploading(true);
+    try {
+      const uploaded = await uploadToCloudinary(file, "avatars");
+      setValue(field, uploaded.url, { shouldDirty: true });
+      toast.success("Image uploaded");
+    } catch {
+      toast.error("Upload failed. Please try again.");
+    } finally {
+      setUploading(false);
+    }
+  }
 
   const {
     register,
@@ -52,6 +76,8 @@ export function EditProfileForm({ user }: { user: User }) {
       location: user.location ?? "",
       avatarUrl: user.avatarUrl ?? "",
       coverUrl: user.coverUrl ?? "",
+      dateOfBirth: user.dateOfBirth ?? "",
+      gender: (user.gender as FormValues["gender"]) ?? "PREFER_NOT_TO_SAY",
       isPrivate: user.isPrivate,
       showLastSeen: user.showLastSeen,
       whoCanMessage:
@@ -65,6 +91,7 @@ export function EditProfileForm({ user }: { user: User }) {
   const watchedUsername =
     useWatch({ control, name: "username" }) ?? user.username;
   const watchedAvatar = useWatch({ control, name: "avatarUrl" });
+  const watchedCover = useWatch({ control, name: "coverUrl" });
 
   async function onSubmit(values: FormValues) {
     setServerError(null);
@@ -102,7 +129,7 @@ export function EditProfileForm({ user }: { user: User }) {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-      {/* Avatar preview */}
+      {/* Avatar preview + upload */}
       <div className="flex items-center gap-4">
         <UserAvatar
           name={watchedName}
@@ -124,20 +151,66 @@ export function EditProfileForm({ user }: { user: User }) {
             </p>
           )}
           <p className="text-muted-foreground mt-1 text-xs">
-            Paste a URL to an image. Upload support coming soon.
+            Upload an image, or paste a Cloudinary URL.
           </p>
+          <label className="mt-2 inline-block">
+            <span className="bg-secondary text-secondary-foreground hover:bg-secondary/80 inline-flex h-8 cursor-pointer items-center justify-center rounded-md px-3 text-sm font-medium">
+              {avatarUploading ? "Uploading…" : "Upload avatar"}
+            </span>
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              disabled={avatarUploading}
+              onChange={(e) => {
+                void handleImageUpload(e.target.files?.[0], "avatarUrl");
+                e.target.value = "";
+              }}
+            />
+          </label>
         </div>
       </div>
 
-      {/* Cover URL */}
+      {/* Cover photo */}
       <div>
         <Label htmlFor="coverUrl">Cover photo URL</Label>
+        {watchedCover ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={watchedCover}
+            alt="Cover preview"
+            className="mt-1 h-32 w-full rounded-lg object-cover"
+          />
+        ) : null}
         <Input
           id="coverUrl"
           placeholder="https://..."
           {...register("coverUrl")}
           className="mt-1"
         />
+        {errors.coverUrl && (
+          <p className="text-destructive mt-1 text-xs">
+            {errors.coverUrl.message}
+          </p>
+        )}
+        <p className="text-muted-foreground mt-1 text-xs">
+          Upload an image, or paste a Cloudinary URL.
+        </p>
+        <label className="mt-2 inline-block">
+          <span className="bg-secondary text-secondary-foreground hover:bg-secondary/80 inline-flex h-8 cursor-pointer items-center justify-center rounded-md px-3 text-sm font-medium">
+            {coverUploading ? "Uploading…" : "Upload cover photo"}
+          </span>
+          <input
+            type="file"
+            accept="image/*"
+            className="hidden"
+            disabled={coverUploading}
+            onChange={(e) => {
+              void handleImageUpload(e.target.files?.[0], "coverUrl");
+              e.target.value = "";
+            }}
+          />
+        </label>
       </div>
 
       {/* Name */}
@@ -205,6 +278,42 @@ export function EditProfileForm({ user }: { user: User }) {
           {...register("location")}
           className="mt-1"
         />
+      </div>
+
+      {/* Date of birth */}
+      <div>
+        <Label htmlFor="dateOfBirth">Date of birth</Label>
+        <Input
+          id="dateOfBirth"
+          type="date"
+          {...register("dateOfBirth")}
+          className="mt-1"
+        />
+        {errors.dateOfBirth && (
+          <p className="text-destructive mt-1 text-xs">
+            {errors.dateOfBirth.message}
+          </p>
+        )}
+      </div>
+
+      {/* Gender */}
+      <div>
+        <Label htmlFor="gender">Gender</Label>
+        <select
+          id="gender"
+          {...register("gender")}
+          className="border-input bg-background mt-1 w-full rounded-md border px-3 py-2 text-sm"
+        >
+          <option value="MALE">Male</option>
+          <option value="FEMALE">Female</option>
+          <option value="OTHER">Other</option>
+          <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
+        </select>
+        {errors.gender && (
+          <p className="text-destructive mt-1 text-xs">
+            {errors.gender.message}
+          </p>
+        )}
       </div>
 
       {/* Privacy toggles */}

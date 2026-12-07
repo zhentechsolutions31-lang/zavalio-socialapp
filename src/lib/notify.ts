@@ -84,7 +84,12 @@ export function emitNotification(
   recipientId: string,
   notificationId: string,
 ): void {
-  if (!INTERNAL_API_SECRET) return;
+  if (!INTERNAL_API_SECRET) {
+    console.warn(
+      "[notify] INTERNAL_API_SECRET is not set — skipping real-time notification emit",
+    );
+    return;
+  }
   void fetch(`${SOCKET_URL}/internal/emit`, {
     method: "POST",
     headers: {

@@ -12,6 +12,7 @@ import { UserListItem } from "@/src/components/social/UserListItem";
 import type { FollowState } from "@/src/components/social/FollowButton";
 import { Input } from "@/src/components/ui/input";
 import { apiGet } from "@/src/lib/api";
+import { cn } from "@/src/lib/utils";
 import type { UserDTO } from "@/src/types";
 
 type ConnectionKind = "followers" | "following";

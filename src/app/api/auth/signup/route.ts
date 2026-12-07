@@ -2,29 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/src/lib/prisma";
 import { signupSchema } from "@/src/lib/validations";
-
-// Rate limiting: simple in-memory per-IP window (10 req/min per docs/01)
-const ipWindows = new Map<string, { count: number; resetAt: number }>();
-
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const window = ipWindows.get(ip);
-  if (!window || now > window.resetAt) {
-    ipWindows.set(ip, { count: 1, resetAt: now + 60_000 });
-    return false;
-  }
-  if (window.count >= 10) return true;
-  window.count++;
-  return false;
-}
+import { getClientIp, rateLimit } from "@/src/lib/rate-limit";
+import { AUTH_RATE_LIMIT } from "@/src/lib/constants";
 
 export async function POST(req: NextRequest) {
-  const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0].trim() ??
-    req.headers.get("x-real-ip") ??
-    "unknown";
+  const ip = getClientIp(req);
 
-  if (isRateLimited(ip)) {
+  if (rateLimit(`auth:signup:${ip}`, AUTH_RATE_LIMIT).limited) {
     return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }
 
@@ -59,12 +43,12 @@ export async function POST(req: NextRequest) {
   if (existing) {
     if (existing.username === username.toLowerCase()) {
       return NextResponse.json(
-        { error: "Username is already taken" },
+        { error: "Username is already taken", field: "username" },
         { status: 409 },
       );
     }
     return NextResponse.json(
-      { error: "Email is already registered" },
+      { error: "Email is already registered", field: "email" },
       { status: 409 },
     );
   }

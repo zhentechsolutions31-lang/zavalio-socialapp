@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import Image from "next/image";
 import Link from "next/link";
@@ -13,6 +13,7 @@ import {
   CornerUpLeft,
   Download,
   Forward,
+  Info,
   MoreHorizontal,
   Pencil,
   Phone,
@@ -37,12 +38,18 @@ import {
   canEditMessage,
   formatBytes,
 } from "@/src/components/chat/chat-utils";
+import { MessageActionSheet } from "@/src/components/chat/MessageActionSheet";
+import { MessageInfoSheet } from "@/src/components/chat/MessageInfoSheet";
+import {
+  CHAT_REACTIONS,
+  WhoReactedSheet,
+} from "@/src/components/chat/WhoReactedSheet";
 import { useSocket } from "@/src/hooks/useSocket";
 import { SOCKET_EVENTS } from "@/src/lib/constants";
 import { useChatStore } from "@/src/store/useChatStore";
 import { callLogLabel, parseCallLog } from "@/src/lib/call-utils";
 import { cn, shortTime } from "@/src/lib/utils";
-import type { CallType, MessageDTO } from "@/src/types";
+import type { CallType, MessageDTO, UserDTO } from "@/src/types";
 
 interface MessageBubbleProps {
   message: MessageDTO;
@@ -51,13 +58,15 @@ interface MessageBubbleProps {
   senderName: string;
   senderUsername?: string;
   senderAvatarUrl?: string | null;
+  participants: UserDTO[];
   onReply: (message: MessageDTO) => void;
   onForward: (message: MessageDTO) => void;
   onRetry: (message: MessageDTO) => void;
   onCallBack?: (type: CallType) => void;
+  onQuoteClick?: (messageId: string) => void;
+  isFirstInGroup?: boolean;
+  isLastInGroup?: boolean;
 }
-
-const REACTIONS = ["like", "love", "haha", "wow", "sad"];
 
 function CallLogBody({
   body,
@@ -98,10 +107,14 @@ export function MessageBubble({
   senderName,
   senderUsername,
   senderAvatarUrl,
+  participants,
   onReply,
   onForward,
   onRetry,
   onCallBack,
+  onQuoteClick,
+  isFirstInGroup = true,
+  isLastInGroup = true,
 }: MessageBubbleProps) {
   const { emit } = useSocket();
   const { data: session } = useSession();
@@ -110,6 +123,54 @@ export function MessageBubble({
   const [draft, setDraft] = useState(message.body ?? "");
   const [saving, setSaving] = useState(false);
   const [showReactions, setShowReactions] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [whoReactedOpen, setWhoReactedOpen] = useState(false);
+  const [actionSheetOpen, setActionSheetOpen] = useState(false);
+  const [swipeX, setSwipeX] = useState(0);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+
+  function clearLongPressTimer() {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }
+
+  function handleTouchStart(event: React.TouchEvent) {
+    const touch = event.touches[0];
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    clearLongPressTimer();
+    longPressTimerRef.current = setTimeout(() => {
+      touchStartRef.current = null;
+      setSwipeX(0);
+      setActionSheetOpen(true);
+    }, 500);
+  }
+
+  function handleTouchMove(event: React.TouchEvent) {
+    const start = touchStartRef.current;
+    if (!start) return;
+    const touch = event.touches[0];
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) > 12 || Math.abs(dy) > 12) clearLongPressTimer();
+    // Swipe right to reply; ignore mostly-vertical movement (scrolling).
+    if (dx > 0 && Math.abs(dy) < 40) {
+      setSwipeX(Math.min(dx, 72));
+    } else {
+      setSwipeX(0);
+    }
+  }
+
+  function handleTouchEnd() {
+    clearLongPressTimer();
+    if (swipeX > 56) onReply(message);
+    setSwipeX(0);
+    touchStartRef.current = null;
+  }
 
   async function saveEdit() {
     if (!draft.trim() || saving) return;
@@ -182,28 +243,45 @@ export function MessageBubble({
   const sending = message.deliveryStatus === "sending";
 
   return (
-    <li
-      id={`message-${message.id}`}
-      className={cn(
-        "group flex gap-2 py-1",
-        isOwn ? "justify-end" : "justify-start",
-      )}
-    >
-      {!isOwn && isGroup && (
-        <UserAvatar
-          name={senderName}
-          username={senderUsername}
-          avatarUrl={senderAvatarUrl}
-          size="xs"
-          className="mt-5"
-        />
-      )}
-      <div
+    <>
+      <li
+        id={`message-${message.id}`}
         className={cn(
-          "relative max-w-[85%] sm:max-w-[72%]",
-          isOwn && "items-end",
+          "group flex gap-2",
+          isFirstInGroup ? "py-1" : "py-0.5",
+          isOwn ? "justify-end" : "justify-start",
         )}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={() => {
+          clearLongPressTimer();
+          setSwipeX(0);
+          touchStartRef.current = null;
+        }}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          setActionSheetOpen(true);
+        }}
       >
+        {!isOwn && isGroup && isLastInGroup && (
+          <UserAvatar
+            name={senderName}
+            username={senderUsername}
+            avatarUrl={senderAvatarUrl}
+            size="xs"
+            className="mt-5"
+          />
+        )}
+        <div
+          className={cn(
+            "relative max-w-[85%] sm:max-w-[72%]",
+            isOwn && "items-end",
+          )}
+          style={
+            swipeX > 0 ? { transform: `translateX(${swipeX}px)` } : undefined
+          }
+        >
         <div
           className={cn(
             "relative rounded-2xl border px-3 py-2 shadow-sm",
@@ -213,7 +291,7 @@ export function MessageBubble({
             failed && "border-destructive/50",
           )}
         >
-          {!isOwn && isGroup && (
+          {!isOwn && isGroup && isLastInGroup && (
             <p className="text-primary mb-1 text-xs font-semibold">
               {senderName}
             </p>
@@ -227,17 +305,22 @@ export function MessageBubble({
           )}
 
           {message.replyTo && (
-            <div
+            <button
+              type="button"
+              onClick={() => onQuoteClick?.(message.replyTo!.id)}
               className={cn(
-                "mb-1.5 border-l-2 pl-2 text-xs opacity-80",
+                "mb-1.5 block w-full cursor-pointer border-l-2 pl-2 text-left text-xs opacity-80 hover:opacity-100",
                 isOwn ? "border-primary-foreground/50" : "border-primary",
               )}
+              aria-label={`Jump to quoted message from ${message.replyTo.senderName}`}
             >
-              <p className="font-medium">{message.replyTo.senderName}</p>
-              <p className="line-clamp-2">
+              <span className="block font-medium">
+                {message.replyTo.senderName}
+              </span>
+              <span className="line-clamp-2 block">
                 {message.replyTo.body || "Attachment"}
-              </p>
-            </div>
+              </span>
+            </button>
           )}
 
           {message.deletedForEveryone ? (
@@ -370,26 +453,30 @@ export function MessageBubble({
             </>
           )}
 
-          <div
-            className={cn(
-              "mt-1 flex items-center justify-end gap-1 text-[10px]",
-              isOwn ? "text-primary-foreground/70" : "text-muted-foreground",
-            )}
-          >
-            {message.isEdited && <span>edited</span>}
-            <span>{shortTime(message.createdAt)}</span>
-            {isOwn &&
-              !message.id.startsWith("temp:") &&
-              (message.deliveryStatus === "seen" ? (
-                <CheckCheck className="size-3.5 text-sky-300" />
-              ) : message.deliveryStatus === "delivered" ? (
-                <CheckCheck className="size-3.5" />
-              ) : (
-                <Check className="size-3.5" />
-              ))}
-            {isOwn && sending && <Clock3 className="size-3.5" />}
-            {isOwn && failed && <AlertCircle className="size-3.5" />}
-          </div>
+          {isLastInGroup && (
+            <div
+              className={cn(
+                "mt-1 flex items-center justify-end gap-1 text-[10px]",
+                isOwn
+                  ? "text-primary-foreground/70"
+                  : "text-muted-foreground",
+              )}
+            >
+              {message.isEdited && <span>edited</span>}
+              <span>{shortTime(message.createdAt)}</span>
+              {isOwn &&
+                !message.id.startsWith("temp:") &&
+                (message.deliveryStatus === "seen" ? (
+                  <CheckCheck className="size-3.5 text-teal-300" />
+                ) : message.deliveryStatus === "delivered" ? (
+                  <CheckCheck className="size-3.5" />
+                ) : (
+                  <Check className="size-3.5" />
+                ))}
+              {isOwn && sending && <Clock3 className="size-3.5" />}
+              {isOwn && failed && <AlertCircle className="size-3.5" />}
+            </div>
+          )}
         </div>
 
         {message.reactions.length > 0 && (
@@ -400,14 +487,14 @@ export function MessageBubble({
               <button
                 key={reaction.emoji}
                 type="button"
-                onClick={() => void react(reaction.emoji)}
+                onClick={() => setWhoReactedOpen(true)}
                 className={cn(
                   "hover:bg-accent rounded-full border px-2 py-0.5 text-[11px]",
                   reaction.userIds.includes(viewerId)
                     ? "border-primary/40 bg-primary/10 text-foreground"
                     : "border-border bg-card text-card-foreground",
                 )}
-                aria-label={`${reaction.emoji} reaction, ${reaction.count}`}
+                aria-label={`Who reacted ${reaction.emoji}, ${reaction.count}`}
               >
                 {reaction.emoji} {reaction.count}
               </button>
@@ -482,6 +569,11 @@ export function MessageBubble({
                     <Pencil className="size-4" /> Edit
                   </DropdownMenuItem>
                 )}
+                {isOwn && (
+                  <DropdownMenuItem onClick={() => setInfoOpen(true)}>
+                    <Info className="size-4" /> Info
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onClick={() => void remove("me")}
@@ -509,7 +601,7 @@ export function MessageBubble({
               isOwn ? "right-0" : "left-0",
             )}
           >
-            {REACTIONS.map((reaction) => (
+            {CHAT_REACTIONS.map((reaction) => (
               <button
                 key={reaction}
                 type="button"
@@ -523,5 +615,39 @@ export function MessageBubble({
         )}
       </div>
     </li>
+
+      <MessageInfoSheet
+        message={message}
+        participants={participants}
+        open={infoOpen}
+        onOpenChange={setInfoOpen}
+      />
+      <WhoReactedSheet
+        message={message}
+        participants={participants}
+        viewerId={viewerId}
+        open={whoReactedOpen}
+        onOpenChange={setWhoReactedOpen}
+        onReact={(reaction) => void react(reaction)}
+      />
+      <MessageActionSheet
+        message={message}
+        isOwn={isOwn}
+        canEdit={canEditMessage(message)}
+        canDeleteForEveryone={canDeleteForEveryone(message)}
+        open={actionSheetOpen}
+        onOpenChange={setActionSheetOpen}
+        onReply={() => onReply(message)}
+        onReact={(reaction) => void react(reaction)}
+        onForward={() => onForward(message)}
+        onCopy={() => void copyText()}
+        onEdit={() => {
+          setDraft(message.body ?? "");
+          setEditing(true);
+        }}
+        onInfo={() => setInfoOpen(true)}
+        onDelete={(scope) => void remove(scope)}
+      />
+    </>
   );
 }

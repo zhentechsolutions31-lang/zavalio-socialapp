@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { Loader2, Users } from "lucide-react";
+import { ImagePlus, Loader2, Users } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -14,8 +14,10 @@ import {
 } from "@/src/components/ui/dialog";
 import { Button } from "@/src/components/ui/button";
 import { Input } from "@/src/components/ui/input";
+import { UserAvatar } from "@/src/components/ui/UserAvatar";
 import { UserPicker } from "@/src/components/chat/UserPicker";
 import { apiPost } from "@/src/lib/api";
+import { uploadToCloudinary } from "@/src/lib/upload";
 import { useChatStore } from "@/src/store/useChatStore";
 import { cn } from "@/src/lib/utils";
 import type { ConversationDTO } from "@/src/types";
@@ -31,6 +33,8 @@ export function NewChatDialog({ open, onOpenChange }: NewChatDialogProps) {
   const [mode, setMode] = useState<"direct" | "group">("direct");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [groupName, setGroupName] = useState("");
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,10 +43,32 @@ export function NewChatDialog({ open, onOpenChange }: NewChatDialogProps) {
       setMode("direct");
       setSelectedIds([]);
       setGroupName("");
+      setPhotoUrl(null);
+      setUploadingPhoto(false);
       setError(null);
       setSubmitting(false);
     }
     onOpenChange(nextOpen);
+  }
+
+  async function uploadPhoto(file: File | undefined) {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Group photos must be 5MB or smaller.");
+      return;
+    }
+    setUploadingPhoto(true);
+    setError(null);
+    try {
+      const uploaded = await uploadToCloudinary(file, "avatars");
+      setPhotoUrl(uploaded.url);
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : "Photo upload failed.",
+      );
+    } finally {
+      setUploadingPhoto(false);
+    }
   }
 
   async function createConversation() {
@@ -57,7 +83,11 @@ export function NewChatDialog({ open, onOpenChange }: NewChatDialogProps) {
       const data = await apiPost<{ conversation: ConversationDTO }>(
         mode === "group" ? "/api/conversations/group" : "/api/conversations",
         mode === "group"
-          ? { name: groupName.trim(), memberIds: selectedIds }
+          ? {
+              name: groupName.trim(),
+              memberIds: selectedIds,
+              ...(photoUrl ? { photoUrl } : {}),
+            }
           : { userId: selectedIds[0] },
       );
       useChatStore.getState().upsertConversation(data.conversation);
@@ -118,13 +148,39 @@ export function NewChatDialog({ open, onOpenChange }: NewChatDialogProps) {
         </div>
 
         {mode === "group" && (
-          <Input
-            value={groupName}
-            onChange={(event) => setGroupName(event.target.value)}
-            placeholder="Group name"
-            maxLength={100}
-            aria-label="Group name"
-          />
+          <>
+            <div className="flex items-center gap-3">
+              <UserAvatar
+                name={groupName.trim() || "Group"}
+                avatarUrl={photoUrl}
+                size="lg"
+              />
+              <label className="border-border hover:bg-accent flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-xs font-medium">
+                <ImagePlus className="size-4" />
+                {uploadingPhoto
+                  ? "Uploading…"
+                  : photoUrl
+                    ? "Change group photo"
+                    : "Add group photo"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  disabled={uploadingPhoto}
+                  onChange={(event) =>
+                    void uploadPhoto(event.target.files?.[0])
+                  }
+                />
+              </label>
+            </div>
+            <Input
+              value={groupName}
+              onChange={(event) => setGroupName(event.target.value)}
+              placeholder="Group name"
+              maxLength={100}
+              aria-label="Group name"
+            />
+          </>
         )}
 
         <UserPicker
@@ -146,6 +202,7 @@ export function NewChatDialog({ open, onOpenChange }: NewChatDialogProps) {
             onClick={createConversation}
             disabled={
               submitting ||
+              uploadingPhoto ||
               selectedIds.length === 0 ||
               (mode === "group" && !groupName.trim())
             }

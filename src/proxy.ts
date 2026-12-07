@@ -1,14 +1,33 @@
 import { auth } from "@/src/lib/auth";
 import { NextResponse } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/signup"];
-const API_PUBLIC = ["/api/auth"];
+// Pages anyone may visit without signing in (marketing + auth pages).
+const PUBLIC_PATHS = [
+  "/",
+  "/login",
+  "/signup",
+  "/about-us",
+  "/safety",
+  "/privacy",
+  "/community-guidelines",
+  "/faq",
+  "/terms",
+];
+// Auth pages bounce signed-in users to the feed.
+const AUTH_PATHS = ["/login", "/signup"];
+
+function matchesPath(pathname: string, paths: readonly string[]): boolean {
+  return paths.some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`),
+  );
+}
 
 export default auth(function proxy(req) {
   const { pathname } = req.nextUrl;
   const session = req.auth;
 
-  if (API_PUBLIC.some((path) => pathname.startsWith(path))) {
+  // API routes answer for themselves (JSON 401), never a login redirect.
+  if (pathname === "/api" || pathname.startsWith("/api/")) {
     return NextResponse.next();
   }
 
@@ -20,7 +39,7 @@ export default auth(function proxy(req) {
     return NextResponse.next();
   }
 
-  const isPublicPage = PUBLIC_PATHS.some((path) => pathname.startsWith(path));
+  const isPublicPage = matchesPath(pathname, PUBLIC_PATHS);
 
   if (!session && !isPublicPage) {
     const loginUrl = new URL("/login", req.url);
@@ -28,7 +47,7 @@ export default auth(function proxy(req) {
     return NextResponse.redirect(loginUrl);
   }
 
-  if (session && isPublicPage) {
+  if (session && matchesPath(pathname, AUTH_PATHS)) {
     return NextResponse.redirect(new URL("/feed", req.url));
   }
 

@@ -182,7 +182,10 @@
   body {
     background-color: var(--background);
     color: var(--foreground);
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    /* Inherit Lato: layout.tsx sets --font-sans (Lato) on <html> and the
+       @theme inline mapping makes font-sans resolve to it. A hard-coded
+       system stack here would override it. */
+    font-family: var(--font-sans);
     font-size: 15px;
     -webkit-font-smoothing: antialiased;
     overscroll-behavior-y: none;
@@ -235,6 +238,30 @@
   }
   .scrollbar-none::-webkit-scrollbar {
     display: none;
+  }
+}
+
+/* Mobile bottom sheets: every Base UI Dialog ([data-slot="dialog-content"])
+   docks to the bottom of the viewport below the sm breakpoint, with rounded
+   top corners. Unlayered CSS wins over the layered Tailwind utilities that
+   centre the dialog (top-1/2, translate, max-w), so this overrides cleanly
+   without touching dialog.tsx. Sheet content (data-slot="sheet-content") is
+   unaffected. */
+@media (max-width: 639px) {
+  [data-slot="dialog-content"] {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-width: 100%;
+    translate: none;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    border-top-left-radius: 1rem;
+    border-top-right-radius: 1rem;
+    max-height: 92dvh;
+    overflow-y: auto;
   }
 }
 

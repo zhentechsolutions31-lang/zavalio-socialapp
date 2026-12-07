@@ -56,16 +56,19 @@ function typeBadge(type: NotificationDTO["type"]): {
     case "COMMENT":
     case "COMMENT_REPLY":
     case "MENTION":
-      return { bg: "bg-sky-500", icon: <MessageCircle {...iconProps} /> };
+      // Info blue from the design system (#0270C9).
+      return { bg: "bg-[#0270C9]", icon: <MessageCircle {...iconProps} /> };
     case "FOLLOW":
     case "FOLLOW_REQUEST":
-      return { bg: "bg-violet-500", icon: <UserPlus {...iconProps} /> };
+      // Brand teal (#00838F).
+      return { bg: "bg-[#00838F]", icon: <UserPlus {...iconProps} /> };
     case "TAG":
       return { bg: "bg-amber-500", icon: <Tag {...iconProps} /> };
     case "MISSED_CALL":
       return { bg: "bg-red-500", icon: <PhoneMissed {...iconProps} /> };
     case "STORY_REPLY":
-      return { bg: "bg-fuchsia-500", icon: <AtSign {...iconProps} /> };
+      // Gradient end blue (#0F68A9) — distinct from the follow teal.
+      return { bg: "bg-[#0F68A9]", icon: <AtSign {...iconProps} /> };
     default:
       return { bg: "bg-primary", icon: <MessageCircle {...iconProps} /> };
   }

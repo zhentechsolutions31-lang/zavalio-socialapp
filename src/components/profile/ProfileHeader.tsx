@@ -98,7 +98,7 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
           <div className="mt-2 flex gap-2">
             {isOwnProfile ? (
               <Link
-                href="/settings/profile"
+                href="/profile/edit"
                 className={buttonVariants({ variant: "outline", size: "sm" })}
               >
                 <Edit size={15} className="mr-1" />

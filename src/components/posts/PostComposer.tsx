@@ -25,6 +25,10 @@ import type { PostDTO } from "@/src/types";
 
 interface PostComposerProps {
   onCreated?: (post: PostDTO) => void;
+  /** Called with a temporary post to prepend optimistically on submit. */
+  onOptimisticCreated?: (post: PostDTO) => void;
+  /** Called with the temporary post id to remove it (replaced on success, dropped on error). */
+  onOptimisticRemoved?: (id: string) => void;
   autoFocus?: boolean;
 }
 
@@ -33,6 +37,7 @@ interface ComposerMedia {
   previewUrl: string;
   remoteUrl: string | null;
   type: "IMAGE" | "VIDEO";
+  size: number;
   progress: number;
   uploading: boolean;
   error: string | null;
@@ -45,14 +50,28 @@ function newId() {
   return Math.random().toString(36).slice(2, 10);
 }
 
-export function PostComposer({ onCreated, autoFocus }: PostComposerProps) {
+export function PostComposer({
+  onCreated,
+  onOptimisticCreated,
+  onOptimisticRemoved,
+  autoFocus,
+}: PostComposerProps) {
   const { data: session } = useSession();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const captionRef = useRef<HTMLTextAreaElement>(null);
   const objectUrls = useRef<Set<string>>(new Set());
 
   const [caption, setCaption] = useState("");
   const [location, setLocation] = useState("");
   const [items, setItems] = useState<ComposerMedia[]>([]);
+
+  // Auto-expanding caption: grow with content up to max-h-36 (144px).
+  useEffect(() => {
+    const el = captionRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
+  }, [caption]);
 
   useEffect(() => {
     const urls = objectUrls.current;
@@ -104,6 +123,7 @@ export function PostComposer({ onCreated, autoFocus }: PostComposerProps) {
           previewUrl,
           remoteUrl: null,
           type: file.type.startsWith("video/") ? "VIDEO" : "IMAGE",
+          size: file.size,
           progress: 0,
           uploading: true,
           error: null,
@@ -196,6 +216,7 @@ export function PostComposer({ onCreated, autoFocus }: PostComposerProps) {
           width: it.width,
           height: it.height,
           duration: it.duration,
+          size: it.size,
         }));
       return apiPost<{ post: PostDTO }>("/api/posts", {
         caption: caption.trim(),
@@ -203,13 +224,55 @@ export function PostComposer({ onCreated, autoFocus }: PostComposerProps) {
         media,
       });
     },
-    onSuccess: (data) => {
+    onMutate: () => {
+      // Submit is only enabled once uploads finish, so every item already
+      // has a remote URL — the optimistic post can render real media.
+      const tempId = `temp-${newId()}`;
+      const tempPost: PostDTO = {
+        id: tempId,
+        author: {
+          id: session?.user?.id ?? "me",
+          name: session?.user?.name ?? "You",
+          username: session?.user?.username ?? "",
+          avatarUrl: session?.user?.avatarUrl ?? null,
+          isPrivate: false,
+          followersCount: 0,
+          followingCount: 0,
+          postsCount: 0,
+        },
+        caption: caption.trim() || null,
+        location: location.trim() || null,
+        media: items
+          .filter((it) => it.remoteUrl)
+          .map((it, i) => ({
+            id: `temp-media-${it.id}`,
+            url: it.remoteUrl as string,
+            type: it.type,
+            width: it.width ?? null,
+            height: it.height ?? null,
+            duration: it.duration ?? null,
+            position: i,
+          })),
+        likesCount: 0,
+        commentsCount: 0,
+        likedByMe: false,
+        savedByMe: false,
+        createdAt: new Date().toISOString(),
+        editedAt: null,
+      };
+      onOptimisticCreated?.(tempPost);
+      return { tempId };
+    },
+    onSuccess: (data, _variables, context) => {
+      if (context?.tempId) onOptimisticRemoved?.(context.tempId);
       reset();
       toast.success("Post published");
       onCreated?.(data.post);
     },
-    onError: (err) =>
-      toast.error(err instanceof Error ? err.message : "Failed to publish post"),
+    onError: (err, _variables, context) => {
+      if (context?.tempId) onOptimisticRemoved?.(context.tempId);
+      toast.error(err instanceof Error ? err.message : "Failed to publish post");
+    },
   });
 
   const isUploading = items.some((it) => it.uploading);
@@ -237,6 +300,7 @@ export function PostComposer({ onCreated, autoFocus }: PostComposerProps) {
           size="md"
         />
         <Textarea
+          ref={captionRef}
           value={caption}
           onChange={(e) => setCaption(e.target.value)}
           maxLength={CAPTION_MAX}

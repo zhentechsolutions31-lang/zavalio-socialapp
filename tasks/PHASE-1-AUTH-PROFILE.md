@@ -18,7 +18,7 @@
 - [ ] `GET /api/users/me`, `PATCH /api/users/me` per spec (incl. username change with uniqueness + format validation)
 - [ ] `GET /api/users/[username]` public profile endpoint (hide email; respect blocks — full block logic lands in Phase 3, stub the check now)
 - [ ] Profile page `/profile/[username]`: header per `docs/08` (cover, avatar, name, username, bio, website/location links, counts, Edit Profile button for own profile; Follow button placeholder wired in Phase 3)
-- [ ] Edit profile page `/profile/edit`: form for all fields + avatar/cover upload via UploadThing (`avatarUploader` route) with preview; save → toast + back to profile
+- [x] Edit profile page `/profile/edit`: form for all fields + avatar/cover upload via Cloudinary signed upload (`avatars` folder) with preview; save → toast + back to profile (also mounted at `/settings/profile` with the same form)
 - [ ] Profile tabs shell: Posts / Media / Saved / Liked (content lands in Phase 2; show empty states)
 - [ ] Settings → Change password: `PATCH /api/users/me/password` + settings page form
 - [ ] Default avatar: generated initials avatar (colored circle with initials) when `avatarUrl` is null — implement as a reusable `UserAvatar` component used app-wide

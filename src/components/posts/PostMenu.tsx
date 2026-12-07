@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Ban,
+  Bookmark,
   Flag,
   Link2,
   Loader2,
@@ -29,6 +30,10 @@ import type { PostDTO } from "@/src/types";
 interface PostMenuProps {
   post: PostDTO;
   isOwner: boolean;
+  /** Current saved state, owned by the parent (PostCard). */
+  saved?: boolean;
+  /** Toggles save via the parent's save endpoint handler. */
+  onSaveToggle?: () => void;
   onDeleted?: (id: string) => void;
   onUpdated?: (post: PostDTO) => void;
   onEditToggle?: () => void;
@@ -39,6 +44,8 @@ interface PostMenuProps {
 export function PostMenu({
   post,
   isOwner,
+  saved = post.savedByMe,
+  onSaveToggle,
   onDeleted,
   onEditToggle,
   onAuthorMuted,
@@ -164,6 +171,12 @@ export function PostMenu({
           >
             <Flag /> Report
           </DropdownMenuItem>
+          {onSaveToggle && (
+            <DropdownMenuItem onClick={onSaveToggle}>
+              <Bookmark className={saved ? "fill-current" : undefined} />
+              {saved ? "Unsave" : "Save"}
+            </DropdownMenuItem>
+          )}
 
           {!isOwner && (
             <>

@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/src/components/ui/button";
 import { Input } from "@/src/components/ui/input";
+import { Skeleton } from "@/src/components/ui/skeleton";
 import { UserAvatar } from "@/src/components/ui/UserAvatar";
 import { ChatDetailsPanel } from "@/src/components/chat/ChatDetailsPanel";
 import { ForwardDialog } from "@/src/components/chat/ForwardDialog";
@@ -356,15 +357,32 @@ export function ChatWindow({ conversationId }: ChatWindowProps) {
     }
   }
 
+  function scrollToAndHighlight(messageId: string) {
+    requestAnimationFrame(() => {
+      const element = document.getElementById(`message-${messageId}`);
+      if (!element) return;
+      element.scrollIntoView({ block: "center", behavior: "smooth" });
+      element.classList.add("ring-2", "ring-primary/50", "rounded-2xl");
+      window.setTimeout(
+        () =>
+          element.classList.remove("ring-2", "ring-primary/50", "rounded-2xl"),
+        1500,
+      );
+    });
+  }
+
   function jumpToMessage(message: MessageDTO) {
     useChatStore.getState().upsertMessage(message);
     setSearchOpen(false);
-    requestAnimationFrame(() => {
-      document.getElementById(`message-${message.id}`)?.scrollIntoView({
-        block: "center",
-        behavior: "smooth",
-      });
-    });
+    scrollToAndHighlight(message.id);
+  }
+
+  function jumpToMessageById(messageId: string) {
+    const target = useChatStore
+      .getState()
+      .messages[conversationId]?.find((item) => item.id === messageId);
+    if (!target) return;
+    scrollToAndHighlight(target.id);
   }
 
   const typingNames = useMemo(
@@ -419,9 +437,23 @@ export function ChatWindow({ conversationId }: ChatWindowProps) {
       : 0;
 
   if (loading && !conversation) {
+    const skeletonWidths = ["w-56", "w-72", "w-48", "w-64", "w-40", "w-60"];
     return (
-      <div className="text-muted-foreground flex h-full items-center justify-center text-sm">
-        <Loader2 className="mr-2 size-4 animate-spin" /> Loading conversation
+      <div
+        className="flex h-full flex-col gap-3 px-3 py-4 sm:px-6"
+        aria-label="Loading conversation"
+      >
+        {skeletonWidths.map((width, index) => (
+          <div
+            key={index}
+            className={cn(
+              "flex",
+              index % 2 === 0 ? "justify-start" : "justify-end",
+            )}
+          >
+            <Skeleton className={cn("h-12 rounded-2xl", width)} />
+          </div>
+        ))}
       </div>
     );
   }
@@ -661,9 +693,31 @@ export function ChatWindow({ conversationId }: ChatWindowProps) {
             <ul className="space-y-0.5">
               {messages.map((message, index) => {
                 const previous = messages[index - 1];
+                const next = messages[index + 1];
                 const showDate =
                   !previous ||
                   chatDateLabel(previous.createdAt) !==
+                    chatDateLabel(message.createdAt);
+                // Group consecutive messages from the same sender within
+                // 5 minutes (docs/08 §5.1): avatar, sender name and
+                // timestamp render only on the last message of a group.
+                const sameSenderAsPrevious =
+                  message.type !== "SYSTEM" &&
+                  previous?.type !== "SYSTEM" &&
+                  previous?.senderId === message.senderId &&
+                  new Date(message.createdAt).getTime() -
+                    new Date(previous.createdAt).getTime() <=
+                    5 * 60 * 1000 &&
+                  chatDateLabel(previous.createdAt) ===
+                    chatDateLabel(message.createdAt);
+                const sameSenderAsNext =
+                  message.type !== "SYSTEM" &&
+                  next?.type !== "SYSTEM" &&
+                  next?.senderId === message.senderId &&
+                  new Date(next.createdAt).getTime() -
+                    new Date(message.createdAt).getTime() <=
+                    5 * 60 * 1000 &&
+                  chatDateLabel(next.createdAt) ===
                     chatDateLabel(message.createdAt);
                 const sender = conversation.participants.find(
                   (participant) => participant.userId === message.senderId,
@@ -691,6 +745,9 @@ export function ChatWindow({ conversationId }: ChatWindowProps) {
                       senderName={sender?.name ?? "User"}
                       senderUsername={sender?.username}
                       senderAvatarUrl={sender?.avatarUrl}
+                      participants={conversation.participants.map(
+                        (participant) => participant.user,
+                      )}
                       onReply={setReplyTo}
                       onForward={setForwarding}
                       onRetry={(failedMessage) =>
@@ -706,6 +763,9 @@ export function ChatWindow({ conversationId }: ChatWindowProps) {
                               })
                           : undefined
                       }
+                      onQuoteClick={jumpToMessageById}
+                      isFirstInGroup={!sameSenderAsPrevious}
+                      isLastInGroup={!sameSenderAsNext}
                     />
                   </Fragment>
                 );

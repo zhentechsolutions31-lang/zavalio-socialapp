@@ -2,8 +2,8 @@
 
 import { useSession } from "next-auth/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import {
-  Loader2,
   Phone,
   PhoneIncoming,
   PhoneMissed,
@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { UserAvatar } from "@/src/components/ui/UserAvatar";
+import { buttonVariants } from "@/src/components/ui/button";
+import { Skeleton } from "@/src/components/ui/skeleton";
 import { useCall } from "@/src/components/calls/CallProvider";
 import { apiDelete, apiGet } from "@/src/lib/api";
 import { useCallStore } from "@/src/store/useCallStore";
@@ -56,13 +58,33 @@ export default function CallsPage() {
       <h1 className="mb-4 text-xl font-semibold">Calls</h1>
 
       {isLoading ? (
-        <div className="text-muted-foreground flex items-center justify-center py-16 text-sm">
-          <Loader2 className="mr-2 size-4 animate-spin" /> Loading calls
-        </div>
+        <ul
+          className="divide-border divide-y"
+          aria-label="Loading call history"
+        >
+          {Array.from({ length: 6 }, (_, index) => (
+            <li key={index} className="flex items-center gap-3 py-3">
+              <Skeleton className="size-10 shrink-0 rounded-full" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton className="h-3.5 w-32" />
+                <Skeleton className="h-3 w-40" />
+              </div>
+              <Skeleton className="size-9 shrink-0 rounded-full" />
+            </li>
+          ))}
+        </ul>
       ) : calls.length === 0 ? (
-        <p className="text-muted-foreground py-16 text-center text-sm">
-          Your call history will appear here.
-        </p>
+        <div className="flex flex-col items-center gap-3 py-16 text-center">
+          <p className="text-muted-foreground text-sm">
+            Your call history will appear here.
+          </p>
+          <Link
+            href="/suggestions"
+            className={buttonVariants({ variant: "default" })}
+          >
+            Find people
+          </Link>
+        </div>
       ) : (
         <ul className="divide-border divide-y">
           {calls.map((call) => {

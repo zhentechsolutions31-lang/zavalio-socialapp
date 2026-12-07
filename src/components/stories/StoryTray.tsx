@@ -22,7 +22,7 @@ function Ring({
       className={cn(
         "block rounded-full p-[2px]",
         unseen
-          ? "bg-gradient-to-tr from-violet-600 to-fuchsia-500"
+          ? "bg-brand-gradient"
           : "bg-zinc-300 dark:bg-zinc-700",
       )}
     >

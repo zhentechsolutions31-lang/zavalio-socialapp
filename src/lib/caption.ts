@@ -66,17 +66,22 @@ export async function notifyMentions(opts: {
   actorId: string;
   postId?: string | null;
   commentId?: string | null;
+  /** Usernames already notified for this text — skip them (edits). */
+  excludeUsernames?: string[];
 }): Promise<void> {
   const users = await resolveMentions(opts.text);
+  const excluded = new Set(opts.excludeUsernames ?? []);
   await Promise.all(
-    users.map((u) =>
-      notify({
-        recipientId: u.id,
-        actorId: opts.actorId,
-        type: "MENTION",
-        postId: opts.postId ?? null,
-        commentId: opts.commentId ?? null,
-      }),
-    ),
+    users
+      .filter((u) => !excluded.has(u.username))
+      .map((u) =>
+        notify({
+          recipientId: u.id,
+          actorId: opts.actorId,
+          type: "MENTION",
+          postId: opts.postId ?? null,
+          commentId: opts.commentId ?? null,
+        }),
+      ),
   );
 }

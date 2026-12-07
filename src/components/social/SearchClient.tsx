@@ -8,6 +8,7 @@ import type { FollowState } from "@/src/components/social/FollowButton";
 import { UserListItem } from "@/src/components/social/UserListItem";
 import { Input } from "@/src/components/ui/input";
 import { apiGet } from "@/src/lib/api";
+import { cn } from "@/src/lib/utils";
 import {
   addRecentSearch,
   clearRecentSearches,

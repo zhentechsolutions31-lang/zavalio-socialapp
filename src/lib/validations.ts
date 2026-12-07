@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MEDIA_LIMITS } from "./constants";
 
 // Username: 3-30 chars, lowercase letters/numbers/dots/underscores,
 // cannot start or end with a dot (docs/01-PRD.md §3)
@@ -52,22 +53,45 @@ export const changePasswordSchema = z.object({
   newPassword: z.string().min(8, "New password must be at least 8 characters"),
 });
 
-export const createPostSchema = z.object({
-  caption: z.string().max(2200).optional(),
-  location: z.string().max(100).optional(),
-  media: z
-    .array(
-      z.object({
-        url: z.string().url(),
-        type: z.enum(["IMAGE", "VIDEO"]),
-        width: z.number().optional(),
-        height: z.number().optional(),
-        duration: z.number().optional(),
-      }),
-    )
-    .max(10),
-  taggedUserIds: z.array(z.string()).optional(),
-});
+export const createPostSchema = z
+  .object({
+    caption: z.string().max(2200).optional(),
+    location: z.string().max(100).optional(),
+    media: z
+      .array(
+        z.object({
+          url: z.string().url(),
+          type: z.enum(["IMAGE", "VIDEO"]),
+          width: z.number().optional(),
+          height: z.number().optional(),
+          duration: z.number().optional(),
+          size: z
+            .number()
+            .int()
+            .positive()
+            .max(MEDIA_LIMITS.POST_VIDEO_MAX_BYTES)
+            .optional(),
+        }),
+      )
+      .max(10),
+    taggedUserIds: z.array(z.string()).optional(),
+  })
+  .superRefine((value, ctx) => {
+    // Per-type caps mirror the client MEDIA_LIMITS (image 10MB, video 100MB).
+    for (const [i, item] of value.media.entries()) {
+      const max =
+        item.type === "VIDEO"
+          ? MEDIA_LIMITS.POST_VIDEO_MAX_BYTES
+          : MEDIA_LIMITS.POST_IMAGE_MAX_BYTES;
+      if (item.size !== undefined && item.size > max) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["media", i, "size"],
+          message: `${item.type === "VIDEO" ? "Videos" : "Images"} must be ${Math.round(max / (1024 * 1024))}MB or smaller`,
+        });
+      }
+    }
+  });
 
 export const createCommentSchema = z.object({
   body: z.string().min(1).max(2200),

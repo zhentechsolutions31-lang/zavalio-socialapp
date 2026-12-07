@@ -6,10 +6,12 @@ import {
   useQueryClient,
   type InfiniteData,
 } from "@tanstack/react-query";
+import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { PostCard } from "@/src/components/posts/PostCard";
 import { PostComposer } from "@/src/components/posts/PostComposer";
 import { PostGrid } from "@/src/components/posts/PostGrid";
+import { buttonVariants } from "@/src/components/ui/button";
 import { apiGet } from "@/src/lib/api";
 import { cn } from "@/src/lib/utils";
 import type { PaginatedResponse, PostDTO } from "@/src/types";
@@ -19,6 +21,7 @@ interface PostCollectionProps {
   endpoint: string;
   emptyTitle: string;
   emptyDescription: string;
+  emptyCta?: { label: string; href: string };
   layout?: "list" | "grid";
   showComposer?: boolean;
   removeOnUnsaved?: boolean;
@@ -41,6 +44,7 @@ export function PostCollection({
   endpoint,
   emptyTitle,
   emptyDescription,
+  emptyCta,
   layout = "list",
   showComposer = false,
   removeOnUnsaved = false,
@@ -131,6 +135,24 @@ export function PostCollection({
     void queryClient.invalidateQueries({ queryKey });
   }
 
+  // Drops an optimistic post without refetching (used when the real post
+  // replaces it on success, or the publish fails).
+  function handleOptimisticRemoved(id: string) {
+    queryClient.setQueryData<InfiniteData<CollectionPage>>(
+      queryKey,
+      (current) =>
+        current
+          ? {
+              ...current,
+              pages: current.pages.map((page) => ({
+                ...page,
+                items: page.items.filter((post) => post.id !== id),
+              })),
+            }
+          : current,
+    );
+  }
+
   function handleUpdated(updated: PostDTO) {
     queryClient.setQueryData<InfiniteData<CollectionPage>>(
       queryKey,
@@ -168,7 +190,11 @@ export function PostCollection({
 
       {showComposer && (
         <div className="border-border bg-card border-b px-3 py-4 sm:rounded-2xl sm:border sm:p-4">
-          <PostComposer onCreated={handleCreated} />
+          <PostComposer
+            onCreated={handleCreated}
+            onOptimisticCreated={handleCreated}
+            onOptimisticRemoved={handleOptimisticRemoved}
+          />
         </div>
       )}
 
@@ -199,6 +225,14 @@ export function PostCollection({
           <p className="text-muted-foreground mx-auto mt-1 max-w-sm text-sm">
             {emptyDescription}
           </p>
+          {emptyCta && (
+            <Link
+              href={emptyCta.href}
+              className={cn(buttonVariants({ variant: "default" }), "mt-4")}
+            >
+              {emptyCta.label}
+            </Link>
+          )}
         </div>
       ) : layout === "grid" ? (
         <PostGrid posts={posts} />

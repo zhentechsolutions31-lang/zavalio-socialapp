@@ -15,10 +15,26 @@ interface PostMediaProps {
 const DOUBLE_TAP_MS = 300;
 
 /** Autoplaying, tap-to-unmute video used when a post has a single video. */
-function PostVideo({ src, className }: { src: string; className?: string }) {
+function PostVideo({
+  src,
+  onDoubleTapLike,
+  className,
+}: {
+  src: string;
+  onDoubleTapLike?: () => void;
+  className?: string;
+}) {
   const ref = useRef<HTMLVideoElement>(null);
   const [muted, setMuted] = useState(true);
   const [showControls, setShowControls] = useState(false);
+  const lastTapRef = useRef(0);
+  const singleTapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (singleTapTimer.current) clearTimeout(singleTapTimer.current);
+    };
+  }, []);
 
   useEffect(() => {
     const el = ref.current;
@@ -39,6 +55,32 @@ function PostVideo({ src, className }: { src: string; className?: string }) {
     return () => observer.disconnect();
   }, []);
 
+  // Single tap toggles controls/unmute; a second tap within the window is a
+  // double-tap-to-like, so the single-tap action waits out the window.
+  function handleClick() {
+    if (!onDoubleTapLike) {
+      setShowControls(true);
+      setMuted((m) => !m);
+      return;
+    }
+    const now = Date.now();
+    if (now - lastTapRef.current < DOUBLE_TAP_MS) {
+      lastTapRef.current = 0;
+      if (singleTapTimer.current) {
+        clearTimeout(singleTapTimer.current);
+        singleTapTimer.current = null;
+      }
+      onDoubleTapLike();
+      return;
+    }
+    lastTapRef.current = now;
+    singleTapTimer.current = setTimeout(() => {
+      singleTapTimer.current = null;
+      setShowControls(true);
+      setMuted((m) => !m);
+    }, DOUBLE_TAP_MS);
+  }
+
   return (
     <div className={cn("relative aspect-[4/5] w-full bg-black", className)}>
       <video
@@ -49,14 +91,7 @@ function PostVideo({ src, className }: { src: string; className?: string }) {
         loop
         playsInline
         controls={showControls}
-        onClick={
-          showControls
-            ? undefined
-            : () => {
-                setShowControls(true);
-                setMuted((m) => !m);
-              }
-        }
+        onClick={showControls ? undefined : handleClick}
       />
       {muted && !showControls && (
         <div className="pointer-events-none absolute right-3 bottom-3 rounded-full bg-black/60 p-1.5 text-white">
@@ -116,7 +151,7 @@ export function PostMedia({ media, onDoubleTapLike, className }: PostMediaProps)
   return (
     <div className={cn("relative bg-black", className)}>
       {isSingleVideo ? (
-        <PostVideo src={media[0].url} />
+        <PostVideo src={media[0].url} onDoubleTapLike={triggerLike} />
       ) : (
         <div
           ref={scrollRef}

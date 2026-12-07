@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { Bell, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { isToday, isYesterday } from "date-fns";
 import { NotificationRow } from "@/src/components/notifications/NotificationRow";
-import { Button } from "@/src/components/ui/button";
+import { Button, buttonVariants } from "@/src/components/ui/button";
 import { Skeleton } from "@/src/components/ui/skeleton";
 import { useSocket } from "@/src/hooks/useSocket";
 import { apiGet, apiPost } from "@/src/lib/api";
@@ -160,6 +161,12 @@ export function NotificationsClient() {
         <p className="text-muted-foreground max-w-xs text-sm">
           Likes, comments, follows, and mentions will show up here.
         </p>
+        <Link
+          href="/explore"
+          className={buttonVariants({ variant: "default" })}
+        >
+          Explore posts
+        </Link>
       </div>
     );
   }

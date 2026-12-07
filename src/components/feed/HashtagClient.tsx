@@ -11,6 +11,7 @@ export function HashtagClient({ tag }: { tag: string }) {
       title={tag}
       emptyTitle="No posts with this hashtag"
       emptyDescription="Be the first to share something with this tag."
+      emptyCta={{ label: "Create a post", href: "/feed" }}
       className="max-w-[960px]"
     />
   );

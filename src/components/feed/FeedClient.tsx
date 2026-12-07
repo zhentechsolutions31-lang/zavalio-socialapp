@@ -13,8 +13,9 @@ export function FeedClient() {
           queryKey={["feed"]}
           endpoint="/api/posts/feed"
           showComposer
-          emptyTitle="Your feed is ready"
-          emptyDescription="Follow people or publish your first post to start filling this space."
+          emptyTitle="Follow people to see their posts"
+          emptyDescription="Posts from people you follow will show up here."
+          emptyCta={{ label: "Find people", href: "/suggestions" }}
           className="max-w-[630px] px-0 py-0 sm:px-0 sm:py-6"
         />
       </div>
